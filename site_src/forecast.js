@@ -33,30 +33,32 @@
   function sum(a) { return a.reduce(function (s, x) { return s + (x || 0); }, 0); }
 
   // ---------- shared table pieces
-  var LEFT_LOGIC = [["fab", "Fab", "fab"], ["loc", "Location", "dim opt"], ["phase", "Phase", "dim opt"], ["node", "Node", "dim"], ["status", "Status", "dim opt"], ["ft", "First tool", "dim opt"], ["hvm", "HVM", "hvm"]];
+  var LEFT_LOGIC = [["fab", "Fab", "fab c-fab"], ["node", "Node", "dim c-node opt"], ["hvm", "Tool → HVM", "hvm c-hvm opt"]];
+  function colcls(c) { return c[2].split(" ").filter(function (x) { return x.indexOf("c-") === 0 || x === "opt"; }).join(" "); }
   function head(left) {
     var ms = mets(), t = el("thead"), b = el("tr", "band"), h = el("tr");
     b.appendChild(el("th", "l stick", ""));
-    for (var i = 1; i < left.length; i++) b.appendChild(el("th", left[i][2].indexOf("opt") >= 0 ? "opt" : "", ""));
+    for (var i = 1; i < left.length; i++) b.appendChild(el("th", colcls(left[i]), ""));
     ms.forEach(function (m) {
       var th = el("th", "m", esc(m.band)); th.colSpan = Y.length; b.appendChild(th);
     });
-    left.forEach(function (c, i) { h.appendChild(el("th", "l" + (i === 0 ? " stick" : "") + (c[2].indexOf("opt") >= 0 ? " opt" : ""), esc(c[1]))); });
+    left.forEach(function (c, i) { h.appendChild(el("th", "l " + colcls(c) + (i === 0 ? " stick" : ""), esc(c[1]))); });
     ms.forEach(function (m) {
-      Y.forEach(function (y, j) { h.appendChild(el("th", j === 0 ? "g" : "", String(y))); });
+      Y.forEach(function (y, j) { h.appendChild(el("th", "n" + (j === 0 ? " g" : ""), String(y))); });
     });
     t.appendChild(b); t.appendChild(h); return t;
   }
   function numCells(tr, v) {
     mets().forEach(function (m) {
       var a = v[m.k] || [];
-      Y.forEach(function (y, j) { var x = a[j]; tr.appendChild(el("td", (j === 0 ? "g " : "") + (x && Math.abs(x) >= 0.05 ? "" : "z"), fmt(x, m.k))); });
+      Y.forEach(function (y, j) { var x = a[j]; tr.appendChild(el("td", "n " + (j === 0 ? "g " : "") + (x && Math.abs(x) >= 0.05 ? "" : "z"), fmt(x, m.k))); });
     });
   }
   function labelRow(cls, label, left, v) {
-    var tr = el("tr", cls), td = el("td", "l stick", label);
+    var tr = el("tr", cls), td = el("td", "l stick " + colcls(left[0]), label);
+    if (left.length > 1) td.colSpan = 1;
     tr.appendChild(td);
-    for (var i = 1; i < left.length; i++) tr.appendChild(el("td", left[i][2].indexOf("opt") >= 0 ? "opt" : ""));
+    for (var i = 1; i < left.length; i++) tr.appendChild(el("td", colcls(left[i])));
     numCells(tr, v); return tr;
   }
   function match(r) {
@@ -101,7 +103,9 @@
         LEFT_LOGIC.forEach(function (c, i) {
           var v = r[c[0]] || "";
           if (c[0] === "fab" && /unannounced/i.test(v)) v = esc(v) + '<span class="tag">est.</span>'; else v = esc(v);
-          if (c[0] === "fab") v += '<span class="ph">' + esc(r.phase || "") + "</span>";
+          if (c[0] === "fab") v += '<span class="ph">' + [r.phase, r.loc, r.status].filter(Boolean).map(esc).join(" · ") + "</span>";
+          if (c[0] === "hvm") v = '<span class="ft">' + esc(r.ft || "–") + "</span> → " + esc(r.hvm || "–");
+          if (c[0] === "node") v = esc(r.node);
           tr.appendChild(el("td", "l " + c[2] + (i === 0 ? " stick" : ""), v));
         });
         numCells(tr, r.v); body.appendChild(tr);
@@ -111,7 +115,7 @@
     t.recaps.forEach(function (rc) {
       if (rc.title === "By fab" || (t.kind === "logic" && rc.title === "By node")) return;
       var tr = el("tr", "rh"); var td = el("td", "l stick", esc(rc.title)); tr.appendChild(td);
-      for (var i = 1; i < LEFT_LOGIC.length; i++) tr.appendChild(el("td", LEFT_LOGIC[i][2].indexOf("opt") >= 0 ? "opt" : ""));
+      for (var i = 1; i < LEFT_LOGIC.length; i++) tr.appendChild(el("td", colcls(LEFT_LOGIC[i])));
       numCells(tr, blank()); body.appendChild(tr);
       rc.rows.forEach(function (r) { body.appendChild(labelRow("rc", "+ " + esc(r.name), LEFT_LOGIC, r.v)); });
     });
@@ -122,9 +126,9 @@
   function blank() { var o = {}; MET.forEach(function (m) { o[m.k] = []; }); return o; }
 
   // ---------- simple named-row table (summaries)
-  var LEFT_ONE = [["name", "", "fab"]];
+  var LEFT_ONE = [["name", "", "fab c-one"]];
   function namedTable(rows, totalRow, extra) {
-    var wrap = el("div", "scroll"), tb = el("table");
+    var wrap = el("div", "scroll"), tb = el("table", "one");
     tb.appendChild(head(LEFT_ONE));
     var body = el("tbody");
     rows.forEach(function (r) { body.appendChild(labelRow(r.cls === "sub" ? "sub" : "", esc(r.name), LEFT_ONE, r.v)); });
@@ -134,7 +138,7 @@
   }
 
   function companySummary(s) {
-    var wrap = el("div", "scroll"), tb = el("table");
+    var wrap = el("div", "scroll"), tb = el("table", "one");
     tb.appendChild(head(LEFT_ONE));
     var body = el("tbody");
     s.tables.forEach(function (t) {
@@ -194,14 +198,14 @@
   function unitsTable(T, asmlRow, title) {
     var d = el("details", "card"); d.open = true;
     d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(title)));
-    var wrap = el("div", "scroll"), tb = el("table"), th = el("thead"), h = el("tr");
-    h.appendChild(el("th", "l stick", "Company / model"));
-    Y.forEach(function (y, j) { h.appendChild(el("th", j === 0 ? "g" : "", String(y))); });
+    var wrap = el("div", "scroll"), tb = el("table", "one"), th = el("thead"), h = el("tr");
+    h.appendChild(el("th", "l stick c-one", "Company / model"));
+    Y.forEach(function (y, j) { h.appendChild(el("th", "n" + (j === 0 ? " g" : ""), String(y))); });
     th.appendChild(h); tb.appendChild(th);
     var body = el("tbody");
     function row(cls, label, v) {
-      var tr = el("tr", cls); tr.appendChild(el("td", "l stick", label));
-      Y.forEach(function (y, j) { tr.appendChild(el("td", (j === 0 ? "g " : "") + (v[j] ? "" : "z"), fmt(v[j], "euv"))); });
+      var tr = el("tr", cls); tr.appendChild(el("td", "l stick c-one", label));
+      Y.forEach(function (y, j) { tr.appendChild(el("td", "n " + (j === 0 ? "g " : "") + (v[j] ? "" : "z"), fmt(v[j], "euv"))); });
       body.appendChild(tr);
     }
     T.groups.forEach(function (g) {

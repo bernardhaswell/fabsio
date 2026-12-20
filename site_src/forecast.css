@@ -63,6 +63,18 @@ tr.asml td{color:var(--tx3);font-style:italic}
 .tag{display:inline-block;font-size:10px;color:var(--tx3);border:1px solid var(--line2);border-radius:5px;padding:0 4px;margin-left:5px}
 .hide{display:none!important}
 .ph{display:none}
+td.n,th.n{width:62px;min-width:62px;max-width:62px}
+.c-one{width:360px;min-width:360px;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+.c-fab{width:220px;min-width:220px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.c-node{width:52px;min-width:52px;max-width:52px}
+.c-hvm{width:88px;min-width:88px;max-width:88px;color:var(--tx2)}
+td.c-hvm{color:#ff9f0a}
+td.c-hvm .ft{color:var(--tx2)}
+td.fab .ph{display:block;font-size:10.5px;color:var(--tx3);font-weight:400;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+tr.kid td{padding-top:5px;padding-bottom:5px}
+table{table-layout:auto}
+table.one{width:max-content;min-width:0}
+.card>.scroll>table.one{margin-right:auto}
 tr.grp{cursor:pointer;user-select:none}
 tr.grp:hover{background:#26262b}
 .tg{display:inline-block;width:16px;height:16px;line-height:15px;text-align:center;border-radius:4px;background:#2c2c31;color:var(--tx);font-weight:700;margin-right:8px;font-size:12px}
@@ -85,6 +97,7 @@ tr.kid{background:#0d0d0f}
   th,td{padding:4px 6px}
   .card>summary .k span.o{display:none}
   td.stick,th.stick{max-width:150px;overflow:hidden;text-overflow:ellipsis}
-  td.fab .ph{display:block;font-size:10.5px;color:var(--tx3);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+  .c-one,.c-fab{width:150px;min-width:150px;max-width:150px}
+  td.n,th.n{width:50px;min-width:50px;max-width:50px}
   .tag{display:none}
 }
