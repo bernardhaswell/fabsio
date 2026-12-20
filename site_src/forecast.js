@@ -18,7 +18,7 @@
     { id: "method", n: "Method" }
   ];
   var narrow = window.matchMedia("(max-width: 800px)").matches;
-  var st = { tab: (location.hash || "#overview").slice(1), met: narrow ? "cap" : "all", rows: false, q: "", open: {} };
+  var st = { tab: (location.hash || "#overview").slice(1), sel: narrow ? { cap: 1 } : { cap: 1, euv: 1 }, rows: false, q: "", open: {} };
   if (!TABS.some(function (t) { return t.id === st.tab; })) st.tab = "overview";
 
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -29,7 +29,7 @@
     var r = Math.round(x * 10) / 10;
     return Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : r.toFixed(1);
   }
-  function mets() { return st.met === "all" ? MET : MET.filter(function (m) { return m.k === st.met; }); }
+  function mets() { var r = MET.filter(function (m) { return st.sel[m.k]; }); return r.length ? r : [MET[0]]; }
   function sum(a) { return a.reduce(function (s, x) { return s + (x || 0); }, 0); }
 
   // ---------- shared table pieces
@@ -301,7 +301,19 @@
   }
   document.getElementById("built").textContent = "Model run " + D.built + " · 2025–2030";
   seg("tabs", TABS, "tab", "tab");
-  seg("metrics", [{ id: "all", n: "All" }].concat(MET.map(function (m) { return { id: m.k, n: m.n }; })), "met", "radio");
+  function chips() {
+    var n = document.getElementById("metrics"); n.innerHTML = "";
+    var all = MET.every(function (m) { return st.sel[m.k]; });
+    var a = el("button", "", "All"); a.setAttribute("aria-checked", String(all));
+    a.onclick = function () { st.sel = {}; if (!all) MET.forEach(function (m) { st.sel[m.k] = 1; }); else st.sel = { cap: 1 }; chips(); render(true); };
+    n.appendChild(a);
+    MET.forEach(function (m) {
+      var b = el("button", "", esc(m.n)); b.setAttribute("role", "checkbox"); b.setAttribute("aria-checked", String(!!st.sel[m.k]));
+      b.onclick = function () { if (st.sel[m.k]) delete st.sel[m.k]; else st.sel[m.k] = 1; if (!Object.keys(st.sel).length) st.sel.cap = 1; chips(); render(true); };
+      n.appendChild(b);
+    });
+  }
+  chips();
   var rb = document.getElementById("rows"); rb.onchange = function () { st.rows = rb.checked; st.open = {}; render(true); };
   var q = document.getElementById("q"), tmr;
   q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { st.q = q.value.trim().toLowerCase(); render(); }, 120); };
