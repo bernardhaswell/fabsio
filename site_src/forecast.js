@@ -25,7 +25,7 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(x, k) {
     if (x == null || Math.abs(x) < 0.05) return "–";
-    if (k === "cap") return Math.abs(x) >= 100 ? Math.round(x).toLocaleString("en-US") : (Math.round(x * 10) / 10).toString();
+    if (k === "cap") { var c = Math.round(x); return c === 0 ? "–" : c.toLocaleString("en-US"); }
     var r = Math.round(x * 10) / 10;
     return Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : r.toFixed(1);
   }
