@@ -173,6 +173,20 @@
 
   // ---------- charts (inline SVG, dark palette in fixed slot order) ----------
   var PAL = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+  var CO = { "TSMC": "#338ced", "Samsung": "#9887ef", "Samsung Foundry": "#e24d8b", "Intel": "#00a888", "SK Hynix": "#e76624",
+    "Micron": "#d28e05", "CXMT": "#eb6263", "China Misc": "#0aac23", "Other": "#4a4a50" };
+  function oklch(L, C, h) {
+    var a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180);
+    var l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+    var l = l_ * l_ * l_, m = m_ * m_ * m_, q = s_ * s_ * s_;
+    var rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * q];
+    return "#" + rgb.map(function (x) { x = x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055; return ("0" + Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16)).slice(-2); }).join("");
+  }
+  // one-hue tonal ramp, newest (index 0) lightest; validated as ordinal on the dark panel up to 7 steps
+  function ramp(h, n) {
+    if (n === 1) return [oklch(0.7, 0.15, h)];
+    var out = []; for (var i = 0; i < n; i++) { var t = i / (n - 1); out.push(oklch(0.93 - 0.46 * t, 0.04 + 0.13 * Math.sin(Math.PI * (0.15 + 0.7 * t)), h)); } return out;
+  }
   var tip;
   function tipShow(ev, html) {
     if (!tip) { tip = el("div", "ctip"); document.body.appendChild(tip); }
@@ -195,11 +209,12 @@
       "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
   }
   // series: [{name, v:[6 numbers]}] in slot order; stacked bottom = last series (oldest) so newest sits on top
-  function stackChart(title, sub, series, unit, kind, fixMax) {
+  function stackChart(title, sub, series, unit, kind, fixMax, bottomFirst) {
+    var col = function (i) { return series[i].c || PAL[i]; };
     var card = el("div", "chart");
     card.appendChild(el("div", "ct", esc(title) + (sub ? '<span class="cs">' + esc(sub) + "</span>" : "")));
     var lg = el("div", "lg");
-    series.forEach(function (s, i) { lg.appendChild(el("span", "", '<i style="background:' + PAL[i] + '"></i>' + esc(s.name))); });
+    series.forEach(function (s, i) { lg.appendChild(el("span", "", '<i style="background:' + col(i) + '"></i>' + esc(s.name))); });
     if (series.length > 1) card.appendChild(lg);
     var W = 360, H = 200, L = 38, R = 6, T = 18, B = 22, pw = W - L - R, ph = H - T - B;
     var tot = Y.map(function (y, j) { return series.reduce(function (a, s) { return a + (s.v[j] || 0); }, 0); });
@@ -216,12 +231,12 @@
     var band = pw / Y.length, bw = Math.min(24, band * 0.55);
     Y.forEach(function (y, j) {
       var cx = L + band * j + band / 2, x = cx - bw / 2, base = T + ph, segs = [];
-      for (var i = series.length - 1; i >= 0; i--) { var v = series[i].v[j] || 0; if (v > 0) segs.push([i, v]); }
+      for (var ii = 0; ii < series.length; ii++) { var i = bottomFirst ? ii : series.length - 1 - ii, v = series[i].v[j] || 0; if (v > 0) segs.push([i, v]); }
       var acc = 0;
       segs.forEach(function (sg, k) {
         var h = ph * sg[1] / mx, y0 = base - ph * (acc + sg[1]) / mx, top = k === segs.length - 1;
         var hh = Math.max(0, h - (top ? 0 : 2));
-        var p = top ? add("path", { d: topPath(x, y0, bw, hh, 4), fill: PAL[sg[0]] }) : add("rect", { x: x, y: y0 + 2, width: bw, height: hh, fill: PAL[sg[0]] });
+        var p = top ? add("path", { d: topPath(x, y0, bw, hh, 4), fill: col(sg[0]) }) : add("rect", { x: x, y: y0 + 2, width: bw, height: hh, fill: col(sg[0]) });
         if (!top) p.setAttribute("y", y0 + 2);
         if (top && hh > 0) p.setAttribute("d", topPath(x, y0, bw, hh, 4));
         acc += sg[1];
@@ -229,7 +244,7 @@
       var hit = add("rect", { x: cx - band / 2, y: T, width: band, height: ph, fill: "transparent", class: "hit" });
       hit.addEventListener("mousemove", function (ev) {
         var rows = series.map(function (s, i) { return [i, s]; }).filter(function (r) { return r[1].v[j]; })
-          .map(function (r) { return '<div class="tr"><i style="background:' + PAL[r[0]] + '"></i><span>' + esc(r[1].name) + "</span><b>" + fmt(r[1].v[j], kind) + "</b></div>"; }).join("");
+          .map(function (r) { return '<div class="tr"><i style="background:' + col(r[0]) + '"></i><span>' + esc(r[1].name) + "</span><b>" + fmt(r[1].v[j], kind) + "</b></div>"; }).join("");
         tipShow(ev, '<div class="th">' + y + " · " + esc(title) + "</div>" + rows + (series.length > 1 ? '<div class="tr tt"><span>Total</span><b>' + fmt(tot[j], kind) + " " + unit + "</b></div>" : ""));
       });
       hit.addEventListener("mouseleave", tipHide);
@@ -252,16 +267,22 @@
     if (rows.length > 8) { var o = { name: "Other", v: Y.map(function (y, j) { return rows.slice(7).reduce(function (a, q) { return a + (q.v[j] || 0); }, 0); }) }; rows = rows.slice(0, 7).concat([o]); }
     return rows;
   }
+  var DRAM_NODES = ["0b", "0a", "1d", "1c", "1b", "1a", "1z"], DRAM_TONE = ramp(290, 7);
+  function tone(rows, h) {
+    if (h === 290) { rows.forEach(function (r) { var k = DRAM_NODES.indexOf(r.name); r.c = k >= 0 ? DRAM_TONE[k] : CO.Other; }); return rows; }
+    var c = ramp(h, rows.length); rows.forEach(function (r, i) { r.c = c[i]; }); return rows;
+  }
+  function coCol(rows) { rows.forEach(function (r) { r.c = CO[r.name] || CO.Other; }); return rows; }
   function chartsBlock() {
     var f = document.createDocumentFragment(), S = D.summary, U = D.asml_units;
     f.appendChild(el("h2", "", "Tool installs"));
     f.appendChild(el("div", "note", "Units a year, on an ASML revenue-recognition basis."));
     var g1 = el("div", "charts");
-    g1.appendChild(stackChart("EUV installs", "units", [{ name: "High-NA", v: S.grand.hna }, { name: "Low-NA", v: S.grand.lna }], "units", "euv"));
+    g1.appendChild(stackChart("EUV installs", "units", [{ name: "High-NA", v: S.grand.hna, c: "#90d2ff" }, { name: "Low-NA", v: S.grand.lna, c: "#3987e6" }], "units", "euv"));
     var byCo = foldTop(U.euv.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
-    g1.appendChild(stackChart("EUV installs by company", "units", byCo, "units", "euv"));
+    g1.appendChild(stackChart("EUV installs by company", "units", coCol(byCo), "units", "euv", 0, true));
     var ar = foldTop(U.arfi.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
-    g1.appendChild(stackChart("ArFi installs by company", "units", ar, "units", "arfi"));
+    g1.appendChild(stackChart("ArFi installs by company", "units", coCol(ar), "units", "arfi", 0, true));
     f.appendChild(g1);
     // TSMC on its own scale; Intel and Samsung Foundry share one; the DRAM makers share one
     var SKIP = { "Rapidus": 1, "TeraFab": 1, "Nanya": 1, "Winbond": 1 }, secs = D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; });
@@ -270,9 +291,9 @@
     secs.forEach(function (s) { s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var k = grp(s, tb.company); gmax[k] = Math.max(gmax[k] || 0, Math.max.apply(null, tb.total.cap)); }); });
     secs.forEach(function (s) {
       f.appendChild(el("h2", "", (s.id === "logic" ? "Logic" : "DRAM") + " capacity by node, ex-China"));
-      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwspm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwspm, newest node on top. All three share one scale."));
+      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwspm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwspm, newest node on top and lightest. Each node keeps the same shade in every chart, and all three share one scale."));
       var g = el("div", "charts");
-      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = nodeSeries(tb); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
+      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = tone(nodeSeries(tb), s.id === "dram" ? 290 : 255); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
       f.appendChild(g);
     });
     return f;
@@ -282,16 +303,18 @@
     var f = document.createDocumentFragment(), S = D.summary, g = S.grand;
     var sec = {}; D.sections.forEach(function (x) { sec[x.id] = x.total; });
     var n0 = function (v) { return fmt(v, "cap"); }, u = function (v) { return fmt(v, "euv"); };
-    var exc = function (j) { return (sec.logic ? sec.logic.cap[j] : 0) + (sec.dram ? sec.dram.cap[j] : 0); };
     var pk = 0; g.euv.forEach(function (v, j) { if (v > g.euv[pk]) pk = j; });
     var sm = el("div", "summary");
+    var co = function (sid, name) { var x = D.sections.filter(function (q) { return q.id === sid; })[0]; var t = x && x.tables.filter(function (q) { return q.company === name; })[0]; return t ? t.total.cap : [0, 0, 0, 0, 0, 0]; };
+    var cagr = function (a) { return a[0] > 0 ? Math.round((Math.pow(a[5] / a[0], 1 / 5) - 1) * 100) + "%" : "–"; };
+    var ts = co("logic", "TSMC"), dl = sec.logic.cap, dd = sec.dram.cap;
     sm.innerHTML =
-      '<p class="lead">Leading-edge logic and DRAM capacity outside China grows from <b>' + n0(exc(0)) + '</b> to <b>' + n0(exc(5)) +
-      '</b> kwspm between end-2025 and end-2030. Logic rises from ' + n0(sec.logic.cap[0]) + ' to ' + n0(sec.logic.cap[5]) +
-      ' and DRAM from ' + n0(sec.dram.cap[0]) + ' to ' + n0(sec.dram.cap[5]) + '.</p>' +
+      '<p class="lead">Leading-edge logic capacity outside China more than doubles, from <b>' + n0(dl[0]) + '</b> to <b>' + n0(dl[5]) +
+      '</b> kwspm between end-2025 and end-2030 (' + cagr(dl) + ' a year), with TSMC going from ' + n0(ts[0]) + ' to ' + n0(ts[5]) +
+      '. Advanced DRAM capacity grows from <b>' + n0(dd[0]) + '</b> to <b>' + n0(dd[5]) + '</b> kwspm (' + cagr(dd) + ' a year).</p>' +
       '<p>EUV installs climb from <b>' + u(g.euv[0]) + '</b> in 2025 to <b>' + u(g.euv[3]) + '</b> in 2028 and peak at <b>' + u(g.euv[pk]) + '</b> in ' + Y[pk] +
-      '. High-NA reaches ' + u(g.hna[5]) + ' tools in 2030. Immersion is supply-limited, at ' + u(g.arfi[2]) + ' in 2027 and ' + u(g.arfi[3]) +
-      ' in 2028, rising to ' + u(g.arfi[5]) + ' by 2030, with China taking a large share.</p>' +
+      ', with High-NA reaching ' + u(g.hna[5]) + ' tools in 2030. Immersion is limited by ASML supply: ' + u(g.arfi[2]) + ' in 2027, ' + u(g.arfi[3]) +
+      ' in 2028 and ' + u(g.arfi[5]) + ' by 2030, with China taking a large share.</p>' +
       '<p class="fine">Capacity is forecast phase by phase for every fab. Tool installs follow from capacity and are counted when ASML recognises them, so history matches ASML\'s reported units.</p>';
     f.appendChild(sm);
     f.appendChild(chartsBlock());
