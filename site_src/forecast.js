@@ -39,12 +39,11 @@
     b.appendChild(el("th", "l stick", ""));
     for (var i = 1; i < left.length; i++) b.appendChild(el("th", left[i][2].indexOf("opt") >= 0 ? "opt" : "", ""));
     ms.forEach(function (m) {
-      var th = el("th", "m", esc(m.band)); th.colSpan = Y.length + (m.k === "cap" ? 0 : 1); b.appendChild(th);
+      var th = el("th", "m", esc(m.band)); th.colSpan = Y.length; b.appendChild(th);
     });
     left.forEach(function (c, i) { h.appendChild(el("th", "l" + (i === 0 ? " stick" : "") + (c[2].indexOf("opt") >= 0 ? " opt" : ""), esc(c[1]))); });
     ms.forEach(function (m) {
       Y.forEach(function (y, j) { h.appendChild(el("th", j === 0 ? "g" : "", String(y))); });
-      if (m.k !== "cap") h.appendChild(el("th", "", "Σ"));
     });
     t.appendChild(b); t.appendChild(h); return t;
   }
@@ -52,7 +51,6 @@
     mets().forEach(function (m) {
       var a = v[m.k] || [];
       Y.forEach(function (y, j) { var x = a[j]; tr.appendChild(el("td", (j === 0 ? "g " : "") + (x && Math.abs(x) >= 0.05 ? "" : "z"), fmt(x, m.k))); });
-      if (m.k !== "cap") { var s = sum(a); tr.appendChild(el("td", s ? "" : "z", fmt(s, m.k))); }
     });
   }
   function labelRow(cls, label, left, v) {
@@ -73,8 +71,8 @@
     var k = t.total;
     var s = el("summary", "",
       '<span class="chev">›</span><span class="dot" style="background:' + t.colour + '"></span>' + esc(t.company) +
-      '<span class="k"><span>2030 cap <b>' + fmt(k.cap[5], "cap") + '</b></span><span class="o">EUV 25-30 <b>' + fmt(sum(k.euv), "euv") +
-      '</b></span><span class="o">ArFi 25-30 <b>' + fmt(sum(k.arfi), "arfi") + "</b></span></span>");
+      '<span class="k"><span>2030 cap <b>' + fmt(k.cap[5], "cap") + '</b></span><span class="o">EUV 2030 <b>' + fmt(k.euv[5], "euv") +
+      '</b></span><span class="o">ArFi 2030 <b>' + fmt(k.arfi[5], "arfi") + "</b></span></span>");
     d.appendChild(s);
     var wrap = el("div", "scroll"), tb = el("table");
     tb.appendChild(head(LEFT_LOGIC));
@@ -199,12 +197,12 @@
     var wrap = el("div", "scroll"), tb = el("table"), th = el("thead"), h = el("tr");
     h.appendChild(el("th", "l stick", "Company / model"));
     Y.forEach(function (y, j) { h.appendChild(el("th", j === 0 ? "g" : "", String(y))); });
-    h.appendChild(el("th", "", "Σ")); th.appendChild(h); tb.appendChild(th);
+    th.appendChild(h); tb.appendChild(th);
     var body = el("tbody");
     function row(cls, label, v) {
       var tr = el("tr", cls); tr.appendChild(el("td", "l stick", label));
       Y.forEach(function (y, j) { tr.appendChild(el("td", (j === 0 ? "g " : "") + (v[j] ? "" : "z"), fmt(v[j], "euv"))); });
-      var s = sum(v); tr.appendChild(el("td", s ? "" : "z", fmt(s, "euv"))); body.appendChild(tr);
+      body.appendChild(tr);
     }
     T.groups.forEach(function (g) {
       var key = "u|" + title + "|" + g.name, open = st.open[key] != null ? st.open[key] : st.rows, can = g.rows.length > 0;
