@@ -318,9 +318,8 @@ def build(exports, reg_dir):
         "asml": {m: [round(x, 1) for x in asml[m]] for m in ("euv", "lna", "hna", "arfi")},
     }
     asml_units = build_asml(exports, phases, buckets, annual)
-    method = build_method(exports, os.path.join(os.path.dirname(reg_dir.rstrip("/")), "..", "assumptions"), reg_dir)
     return {
-        "asml_units": asml_units, "method": method,
+        "asml_units": asml_units,
         "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "years": YEARS, "sections": sections, "summary": summary,
     }
@@ -386,54 +385,6 @@ def build_asml(exports, phases, buckets, annual):
     return {"euv": euv_tab, "arfi": arfi_tab,
             "asml": {"euv": [a + b for a, b in zip(annual.get("EUV Low-NA", [0] * 6), annual.get("EUV High-NA", [0] * 6))],
                      "arfi": annual.get("ArFi", [0] * 6)}}
-
-
-def build_method(exports, assumptions_dir, reg_dir):
-    try:
-        import yaml
-    except ImportError:
-        yaml = None
-    a2 = a3 = {}
-    if yaml:
-        for fn in ("engine_v2.yaml", "engine_v3.yaml"):
-            path = os.path.join(ROOT, "assumptions", fn)
-            if os.path.exists(path):
-                d = yaml.safe_load(open(path)) or {}
-                if fn == "engine_v2.yaml":
-                    a2 = d
-                else:
-                    a3 = d
-    expo = {r["node"]: r for r in read_csv(os.path.join(ROOT, "assumptions", "wfe_litho_exposures.csv"))}
-    used = {}
-    for r in read_csv(os.path.join(exports, "v3_phase_map.csv")):
-        if r.get("capacity_basis") == "SKIPPED":
-            continue
-        k = r.get("litho_key") or r.get("wfe_node")
-        e = expo.get(k)
-        if not e:
-            continue
-        key = (r["segment"], r["node"], k)
-        if key not in used:
-            used[key] = {"segment": r["segment"], "node": r["node"], "wfe": k,
-                         "euv": e["euv_exposures"], "hna": e["highna_exposures"],
-                         "arfi": e["arfi_best_exposures"], "proxy": (r.get("note") or "").startswith("proxy")}
-    layers = sorted(used.values(), key=lambda x: (x["segment"] != "logic", fam_rank(family_of(x["node"])) if x["segment"] == "logic" else dram_rank(dram_node(x["node"])), x["node"]))
-
-    def step(d):
-        return {str(k): v for k, v in (d or {}).items()}
-    gen = a3.get("euv_generation_speed") or {}
-    return {
-        "layers": layers,
-        "wppd": a2.get("wppd"), "uptime": a2.get("uptime"),
-        "euv_wph": step((gen.get("euv_lna") or {}).get("spec_by_install_year")),
-        "hna_wph": step((gen.get("euv_hna") or {}).get("spec_by_install_year")),
-        "arfi_wph": step((a3.get("arfi_model_speed") or {}).get("spec_by_install_year")),
-        "arfi_china_wph": (a3.get("arfi_model_speed") or {}).get("china_spec"),
-        "caps": {"euv_lna": step(a3.get("euv_lna_supply_cap")), "euv_hna": step(a3.get("euv_hna_supply_cap")),
-                 "arfi": step(a3.get("arfi_supply_cap"))},
-        "arfi_china_first": step(a3.get("arfi_china_first")),
-        "arfi_models": a3.get("arfi_models_by_install_year"),
-    }
 
 
 def render(data, out):

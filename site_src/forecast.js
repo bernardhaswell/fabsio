@@ -223,7 +223,7 @@
   function asmlView() {
     var f = document.createDocumentFragment(), U = D.asml_units;
     f.appendChild(el("h2", "", "ASML units by company and tool model"));
-    f.appendChild(el("div", "note", "Every EUV tool is tracked individually with its exact model, set by its order quarter plus lead time. ArFi models follow ASML's roadmap by install year; China gets the export-controlled NXT:1980i/1970i from 3Q25. ArFi history before the forecast has no model split."));
+    f.appendChild(el("div", "note", "Installs by company and exact tool model. ArFi history before the forecast has no model split."));
     f.appendChild(unitsTable(U.euv, U.asml.euv, "EUV (Low-NA and High-NA) installs"));
     f.appendChild(unitsTable(U.arfi, U.asml.arfi, "ArFi (immersion) installs"));
     return f;
@@ -244,39 +244,16 @@
     return h + "</tbody></table>";
   }
   function methodView() {
-    var M = D.method, f = document.createDocumentFragment();
+    var f = document.createDocumentFragment();
     f.appendChild(el("h2", "", "How the forecast is built"));
-    var p = el("div", "card");
-    p.innerHTML = '<div style="padding:14px 16px;line-height:1.6;color:var(--tx2);max-width:900px">' +
-      "<p><b style='color:var(--tx)'>Capacity first.</b> Every fab phase has a first-tool date, an HVM date and a year-end capacity path (kwspm). Sources, in order: the internal model for logic and DRAM timing, Process Window for DRAM capacity, then company and press sources. Conversions are explicit records that drain the source line, so nothing is counted twice.</p>" +
-      "<p><b style='color:var(--tx)'>Tools from capacity.</b> For each phase and quarter: tools needed = capacity × 1,000 × exposures ÷ (wafers per tool-day × 30.4 days × availability). Exposures per layer come only from the WFE model. Wafers per tool-day follow the tool's own model speed at install, so an older tool keeps its slower speed. Tools are whole units, rounded up per phase, and land ahead of HVM over at most six quarters for new phases.</p>" +
-      "<p><b style='color:var(--tx)'>ASML as the frame.</b> History to 3Q26 equals ASML's reported units, with every shipped tool placed in a fab. Forecast installs are capped by ASML supply (limits, not targets). Immersion demand runs above supply from 2027, so China and the EUV fabs are served first and the rest queue.</p>" +
-      "<p><b style='color:var(--tx)'>Availability.</b> EUV Low-NA: 90% uptime × 0.9 utilisation = 0.81. High-NA: 0.70. ArFi: 0.95.</p></div>";
+    var p = el("div", "card"); p.style.maxWidth = "880px";
+    var b = function (t) { return "<b style='color:var(--tx)'>" + t + "</b> "; };
+    p.innerHTML = '<div style="padding:18px 22px;line-height:1.65;color:var(--tx2);max-width:820px">' +
+      "<p>" + b("Capacity first.") + "Each fab phase is tracked by quarter: when its first tools arrive, when it reaches volume production, and how its wafer capacity ramps. Node conversions are modelled explicitly, so capacity is never counted twice.</p>" +
+      "<p>" + b("Tools follow capacity.") + "Lithography demand comes from each node's process flow and the throughput of the specific tool generation installed. Every tool is counted individually and assigned to a fab.</p>" +
+      "<p>" + b("Anchored to ASML.") + "History matches ASML's reported shipments. The forecast respects ASML's production capacity, so where demand runs ahead of supply, installs queue.</p>" +
+      "<p>" + b("Coverage.") + "Leading-edge logic and DRAM worldwide, with China shown separately. Installs are counted when ASML recognises revenue.</p></div>";
     f.appendChild(p);
-
-    f.appendChild(el("h2", "", "Exposures per wafer (WFE model)"));
-    var c = el("div", "card"), w = el("div", "scroll");
-    var h = "<table><thead><tr><th class='l stick'>Node</th><th class='l'>Segment</th><th class='l'>WFE row</th><th>EUV Low-NA</th><th>High-NA</th><th>ArFi</th></tr></thead><tbody>";
-    M.layers.forEach(function (r) {
-      h += "<tr><td class='l stick fab'>" + esc(r.node) + "</td><td class='l dim'>" + esc(r.segment) + "</td><td class='l dim'>" + esc(r.wfe) + (r.proxy ? "<span class='tag'>proxy</span>" : "") + "</td><td>" + esc(r.euv) + "</td><td>" + esc(r.hna) + "</td><td>" + esc(r.arfi) + "</td></tr>";
-    });
-    w.innerHTML = h + "</tbody></table>"; c.appendChild(w); f.appendChild(c);
-
-    f.appendChild(el("h2", "", "Tool speed by install year (wafers per hour)"));
-    c = el("div", "card"); w = el("div", "scroll");
-    w.innerHTML = stepTable("Tool", [["EUV Low-NA (3800E → 3800F → 4200G → 4200H)", M.euv_wph], ["EUV High-NA (EXE:5200B → 5200C → 5200D → 5400E)", M.hna_wph], ["ArFi ex-China (2100i → 2150i → 330 wph)", M.arfi_wph], ["ArFi China (NXT:1980i export variant)", M.arfi_china_wph ? { "2025": M.arfi_china_wph } : null]]);
-    c.appendChild(w); f.appendChild(c);
-
-    f.appendChild(el("h2", "", "Wafers per tool-day at reference speed"));
-    c = el("div", "card"); w = el("div", "scroll");
-    var wp = M.wppd || {}, rows = [];
-    Object.keys(wp).forEach(function (fam) { Object.keys(wp[fam]).forEach(function (seg) { rows.push([fam.replace("euv_lna", "EUV Low-NA").replace("euv_hna", "EUV High-NA").replace("arfi_best", "ArFi critical").replace("arfi_std", "ArFi standard") + " · " + seg, wp[fam][seg]]); }); });
-    w.innerHTML = stepTable("Family", rows); c.appendChild(w); f.appendChild(c);
-
-    f.appendChild(el("h2", "", "ASML supply limits (units per year)"));
-    c = el("div", "card"); w = el("div", "scroll");
-    w.innerHTML = stepTable("Limit", [["EUV Low-NA", M.caps.euv_lna], ["EUV High-NA", M.caps.euv_hna], ["ArFi", M.caps.arfi], ["ArFi: China first claim", M.arfi_china_first]]);
-    c.appendChild(w); f.appendChild(c);
     return f;
   }
 
