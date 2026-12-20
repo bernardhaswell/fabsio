@@ -122,3 +122,9 @@ tr.kid{background:#0d0d0f}
 .ctip .tr b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
 .ctip .tt{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 @media (max-width:700px){.charts{grid-template-columns:1fr}}
+
+.summary{max-width:900px;margin:2px 0 18px}
+.summary p{color:var(--tx2);font-size:14px;line-height:1.55;margin:0 0 8px}
+.summary p.lead{color:var(--tx);font-size:17px;line-height:1.45;letter-spacing:-.01em}
+.summary b{color:var(--tx);font-weight:650}
+.summary p.fine{color:var(--tx3);font-size:12px}

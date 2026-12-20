@@ -276,11 +276,20 @@
 
   function overview() {
     var f = document.createDocumentFragment(), S = D.summary, g = S.grand;
-    var k = el("div", "kpis");
-    [["EUV 2026", g.euv[1], "65 = ASML guide"], ["EUV 2027", g.euv[2], "Low-NA + High-NA"], ["EUV 2028", g.euv[3], "Low-NA + High-NA"],
-     ["EUV 2030", g.euv[5], "High-NA " + fmt(g.hna[5], "hna")], ["ArFi 2028", g.arfi[3], "ASML maximum"], ["ArFi 2030", g.arfi[5], "supply-capped"]]
-      .forEach(function (x) { k.appendChild(el("div", "kpi", '<div class="n">' + x[0] + '</div><div class="v">' + fmt(x[1], "euv") + '</div><div class="s">' + x[2] + "</div>")); });
-    f.appendChild(k);
+    var sec = {}; D.sections.forEach(function (x) { sec[x.id] = x.total; });
+    var n0 = function (v) { return fmt(v, "cap"); }, u = function (v) { return fmt(v, "euv"); };
+    var exc = function (j) { return (sec.logic ? sec.logic.cap[j] : 0) + (sec.dram ? sec.dram.cap[j] : 0); };
+    var pk = 0; g.euv.forEach(function (v, j) { if (v > g.euv[pk]) pk = j; });
+    var sm = el("div", "summary");
+    sm.innerHTML =
+      '<p class="lead">Leading-edge logic and DRAM capacity outside China grows from <b>' + n0(exc(0)) + '</b> to <b>' + n0(exc(5)) +
+      '</b> kwspm between end-2025 and end-2030. Logic rises from ' + n0(sec.logic.cap[0]) + ' to ' + n0(sec.logic.cap[5]) +
+      ' and DRAM from ' + n0(sec.dram.cap[0]) + ' to ' + n0(sec.dram.cap[5]) + '.</p>' +
+      '<p>EUV installs climb from <b>' + u(g.euv[0]) + '</b> in 2025 to <b>' + u(g.euv[3]) + '</b> in 2028 and peak at <b>' + u(g.euv[pk]) + '</b> in ' + Y[pk] +
+      '. High-NA reaches ' + u(g.hna[5]) + ' tools in 2030. Immersion is supply-limited, at ' + u(g.arfi[2]) + ' in 2027 and ' + u(g.arfi[3]) +
+      ' in 2028, rising to ' + u(g.arfi[5]) + ' by 2030, with China taking a large share.</p>' +
+      '<p class="fine">Capacity is forecast phase by phase for every fab. Tool installs follow from capacity and are counted when ASML recognises them, so history matches ASML\'s reported units.</p>';
+    f.appendChild(sm);
     f.appendChild(chartsBlock());
     f.appendChild(el("h2", "", "Totals"));
     f.appendChild(el("div", "note", "Segment totals, then the buckets for fabs not yet tracked. The grand total equals ASML's unit totals."));
