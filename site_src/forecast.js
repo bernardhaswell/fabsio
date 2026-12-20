@@ -18,7 +18,7 @@
     { id: "method", n: "Method" }
   ];
   var narrow = window.matchMedia("(max-width: 800px)").matches;
-  var st = { tab: (location.hash || "#overview").slice(1), met: narrow ? "cap" : "all", rows: true, q: "" };
+  var st = { tab: (location.hash || "#overview").slice(1), met: narrow ? "cap" : "all", rows: false, q: "", open: {} };
   if (!TABS.some(function (t) { return t.id === st.tab; })) st.tab = "overview";
 
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -79,12 +79,27 @@
     var wrap = el("div", "scroll"), tb = el("table");
     tb.appendChild(head(LEFT_LOGIC));
     var body = el("tbody"), any = false;
-    t.groups.forEach(function (g) {
+    // Logic: one group per node family. DRAM: regroup the fab-ordered rows by fab.
+    var groups = t.groups;
+    if (t.kind === "dram") {
+      var byFab = {}, order = [];
+      t.groups[0].rows.forEach(function (r) {
+        if (!byFab[r.fab]) { byFab[r.fab] = []; order.push(r.fab); }
+        byFab[r.fab].push(r);
+      });
+      var fabRecap = {}; (t.recaps.filter(function (x) { return x.title === "By fab"; })[0] || { rows: [] }).rows.forEach(function (x) { fabRecap[x.name] = x.v; });
+      groups = order.map(function (f) { return { name: f, rows: byFab[f], sub: fabRecap[f] }; });
+    }
+    groups.forEach(function (g) {
       var shown = g.rows.filter(match);
       if (st.q && !shown.length) return;
       any = true;
-      if (st.rows || st.q) shown.forEach(function (r) {
-        var tr = el("tr");
+      var key = t.company + "|" + g.name, open = st.q ? true : (st.open[key] != null ? st.open[key] : st.rows);
+      var head = labelRow("sub grp", '<span class="tg">' + (open ? "−" : "+") + "</span>" + esc(g.name) + '<span class="cnt">' + g.rows.length + "</span>", LEFT_LOGIC, g.sub);
+      head.onclick = function () { st.open[key] = !open; render(true); };
+      body.appendChild(head);
+      if (open) shown.forEach(function (r) {
+        var tr = el("tr", "kid");
         LEFT_LOGIC.forEach(function (c, i) {
           var v = r[c[0]] || "";
           if (c[0] === "fab" && /unannounced/i.test(v)) v = esc(v) + '<span class="tag">est.</span>'; else v = esc(v);
@@ -93,10 +108,10 @@
         });
         numCells(tr, r.v); body.appendChild(tr);
       });
-      if (g.sub) body.appendChild(labelRow("sub", "= " + esc(g.name), LEFT_LOGIC, g.sub));
     });
     if (!any) return null;
     t.recaps.forEach(function (rc) {
+      if (rc.title === "By fab" || (t.kind === "logic" && rc.title === "By node")) return;
       var tr = el("tr", "rh"); var td = el("td", "l stick", esc(rc.title)); tr.appendChild(td);
       for (var i = 1; i < LEFT_LOGIC.length; i++) tr.appendChild(el("td", LEFT_LOGIC[i][2].indexOf("opt") >= 0 ? "opt" : ""));
       numCells(tr, blank()); body.appendChild(tr);
@@ -120,18 +135,35 @@
     tb.appendChild(body); wrap.appendChild(tb); return wrap;
   }
 
+  function companySummary(s) {
+    var wrap = el("div", "scroll"), tb = el("table");
+    tb.appendChild(head(LEFT_ONE));
+    var body = el("tbody");
+    s.tables.forEach(function (t) {
+      var key = "s|" + s.id + "|" + t.company, open = st.open[key] != null ? st.open[key] : st.rows;
+      var parts = t.kind === "logic" ? t.groups.map(function (g) { return { name: g.name, v: g.sub }; })
+        : ((t.recaps.filter(function (x) { return x.title === "By fab"; })[0] || { rows: [] }).rows);
+      var tr = labelRow("sub grp", '<span class="tg">' + (open ? "−" : "+") + '</span><span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:' + t.colour + '"></span>' + esc(t.company), LEFT_ONE, t.total);
+      tr.onclick = function () { st.open[key] = !open; render(true); };
+      body.appendChild(tr);
+      if (open) parts.forEach(function (p) { body.appendChild(labelRow("kid", esc(p.name), LEFT_ONE, p.v)); });
+    });
+    body.appendChild(labelRow("tot grand", "= " + esc(s.title), LEFT_ONE, s.total));
+    tb.appendChild(body); wrap.appendChild(tb); return wrap;
+  }
+
   // ---------- views
   function section(id) {
     var s = D.sections.filter(function (x) { return x.id === id; })[0], f = document.createDocumentFragment();
     f.appendChild(el("h2", "", esc(s.title)));
     var note = id.indexOf("logic") >= 0
-      ? "Each foundry's fab phases sit under their node family, newest first, with a subtotal per node, a node recap and the company total."
-      : "Fab phases in fab order, then two recaps: by node and by fab, and the vendor total.";
+      ? "Each foundry by node family, newest first. Tap + on a node to see its fab phases."
+      : "Each vendor by fab. Tap + on a fab to see its phases. A recap by node and the vendor total follow.";
     f.appendChild(el("div", "note", note));
     var c = el("div", "card"); c.appendChild(el("div", "", ""));
     var sum_ = el("details", "card"); sum_.open = true;
     sum_.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(s.title) + " by company"));
-    sum_.appendChild(namedTable(s.recap, { name: "= " + s.title, v: s.total }));
+    sum_.appendChild(companySummary(s));
     f.appendChild(sum_);
     s.tables.forEach(function (t, i) { var card = companyCard(t, i === 0 || !!st.q); if (card) f.appendChild(card); });
     return f;
@@ -175,8 +207,11 @@
       var s = sum(v); tr.appendChild(el("td", s ? "" : "z", fmt(s, "euv"))); body.appendChild(tr);
     }
     T.groups.forEach(function (g) {
-      if (st.rows) g.rows.forEach(function (r) { row("", '<span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:' + g.colour + '"></span>' + esc(r.name), r.v); });
-      row("sub", "= " + esc(g.name), g.sub);
+      var key = "u|" + title + "|" + g.name, open = st.open[key] != null ? st.open[key] : st.rows, can = g.rows.length > 0;
+      row("sub grp", (can ? '<span class="tg">' + (open ? "−" : "+") + "</span>" : '<span class="tg" style="visibility:hidden">+</span>') +
+        '<span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:' + g.colour + '"></span>' + esc(g.name), g.sub);
+      if (can) body.lastChild.onclick = function () { st.open[key] = !open; render(true); };
+      if (open) g.rows.forEach(function (r) { row("kid", esc(r.name), r.v); });
     });
     row("tot grand", "= Total", T.total);
     row("asml", "ASML units (model total)", asmlRow);
@@ -244,10 +279,13 @@
   }
 
   // ---------- chrome
-  function render() {
-    var m = document.getElementById("main"); m.innerHTML = "";
+  function render(keep) {
+    var y = window.scrollY, m = document.getElementById("main"), openCards = {};
+    m.querySelectorAll("details.card").forEach(function (d, i) { openCards[i] = d.open; });
+    m.innerHTML = "";
     var v = st.tab === "overview" ? overview() : st.tab === "asml" ? asmlView() : st.tab === "method" ? methodView() : section(st.tab);
     m.appendChild(v);
+    if (keep) { m.querySelectorAll("details.card").forEach(function (d, i) { if (openCards[i] != null) d.open = openCards[i]; }); window.scrollTo(0, y); }
     document.getElementById("metrics").style.visibility = (st.tab === "asml" || st.tab === "method") ? "hidden" : "visible";
   }
   function seg(id, items, key, role) {
@@ -262,7 +300,7 @@
   document.getElementById("built").textContent = "Model run " + D.built + " · 2025–2030";
   seg("tabs", TABS, "tab", "tab");
   seg("metrics", [{ id: "all", n: "All" }].concat(MET.map(function (m) { return { id: m.k, n: m.n }; })), "met", "radio");
-  var rb = document.getElementById("rows"); rb.onchange = function () { st.rows = rb.checked; render(); };
+  var rb = document.getElementById("rows"); rb.onchange = function () { st.rows = rb.checked; st.open = {}; render(true); };
   var q = document.getElementById("q"), tmr;
   q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { st.q = q.value.trim().toLowerCase(); render(); }, 120); };
   window.addEventListener("hashchange", function () {
