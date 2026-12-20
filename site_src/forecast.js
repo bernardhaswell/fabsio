@@ -171,6 +171,107 @@
     return f;
   }
 
+  // ---------- charts (inline SVG, dark palette in fixed slot order) ----------
+  var PAL = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+  var tip;
+  function tipShow(ev, html) {
+    if (!tip) { tip = el("div", "ctip"); document.body.appendChild(tip); }
+    tip.innerHTML = html; tip.style.display = "block";
+    var x = ev.clientX + 14, y = ev.clientY + 14, w = tip.offsetWidth, h = tip.offsetHeight;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+    if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function tipHide() { if (tip) tip.style.display = "none"; }
+  function niceStep(v) {
+    if (v <= 0) return 1;
+    var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+  }
+  function tickFmt(v) { return v >= 10000 ? Math.round(v / 1000) + "K" : Math.round(v).toLocaleString("en-US"); }
+  function topPath(x, y, w, h, r) {
+    r = Math.min(r, h, w / 2);
+    return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) +
+      "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+  }
+  // series: [{name, v:[6 numbers]}] in slot order; stacked bottom = last series (oldest) so newest sits on top
+  function stackChart(title, sub, series, unit, kind) {
+    var card = el("div", "chart");
+    card.appendChild(el("div", "ct", esc(title) + (sub ? '<span class="cs">' + esc(sub) + "</span>" : "")));
+    var lg = el("div", "lg");
+    series.forEach(function (s, i) { lg.appendChild(el("span", "", '<i style="background:' + PAL[i] + '"></i>' + esc(s.name))); });
+    if (series.length > 1) card.appendChild(lg);
+    var W = 360, H = 200, L = 38, R = 6, T = 18, B = 22, pw = W - L - R, ph = H - T - B;
+    var tot = Y.map(function (y, j) { return series.reduce(function (a, s) { return a + (s.v[j] || 0); }, 0); });
+    var step = Math.max(1, niceStep(Math.max.apply(null, tot) * 1.08 / 4)), nt = Math.ceil(Math.max.apply(null, tot) * 1.08 / step) || 1, mx = step * nt;
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "cv"); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", title);
+    function add(tag, at) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; }
+    for (var t = 0; t <= nt; t++) {
+      var gv = step * t, gy = T + ph - ph * t / nt;
+      add("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: t ? "gl" : "bl" });
+      var tx = add("text", { x: L - 6, y: gy + 3.5, class: "ax", "text-anchor": "end" }); tx.textContent = tickFmt(gv);
+    }
+    var band = pw / Y.length, bw = Math.min(24, band * 0.55);
+    Y.forEach(function (y, j) {
+      var cx = L + band * j + band / 2, x = cx - bw / 2, base = T + ph, segs = [];
+      for (var i = series.length - 1; i >= 0; i--) { var v = series[i].v[j] || 0; if (v > 0) segs.push([i, v]); }
+      var acc = 0;
+      segs.forEach(function (sg, k) {
+        var h = ph * sg[1] / mx, y0 = base - ph * (acc + sg[1]) / mx, top = k === segs.length - 1;
+        var hh = Math.max(0, h - (top ? 0 : 2));
+        var p = top ? add("path", { d: topPath(x, y0, bw, hh, 4), fill: PAL[sg[0]] }) : add("rect", { x: x, y: y0 + 2, width: bw, height: hh, fill: PAL[sg[0]] });
+        if (!top) p.setAttribute("y", y0 + 2);
+        if (top && hh > 0) p.setAttribute("d", topPath(x, y0, bw, hh, 4));
+        acc += sg[1];
+      });
+      var hit = add("rect", { x: cx - band / 2, y: T, width: band, height: ph, fill: "transparent", class: "hit" });
+      hit.addEventListener("mousemove", function (ev) {
+        var rows = series.map(function (s, i) { return [i, s]; }).filter(function (r) { return r[1].v[j]; })
+          .map(function (r) { return '<div class="tr"><i style="background:' + PAL[r[0]] + '"></i><span>' + esc(r[1].name) + "</span><b>" + fmt(r[1].v[j], kind) + "</b></div>"; }).join("");
+        tipShow(ev, '<div class="th">' + y + " · " + esc(title) + "</div>" + rows + (series.length > 1 ? '<div class="tr tt"><span>Total</span><b>' + fmt(tot[j], kind) + " " + unit + "</b></div>" : ""));
+      });
+      hit.addEventListener("mouseleave", tipHide);
+      if (tot[j] > 0) { var lb = add("text", { x: cx, y: base - ph * tot[j] / mx - 5, class: "vl", "text-anchor": "middle" }); lb.textContent = fmt(tot[j], kind); }
+      var yl = add("text", { x: cx, y: H - 6, class: "ax", "text-anchor": "middle" }); yl.textContent = "’" + String(y).slice(2);
+    });
+    card.appendChild(svg);
+    return card;
+  }
+  function foldTop(list, n) {
+    // list: [{name, v}] ; keep the n largest by 2030 then fold the rest into Other
+    var s = list.slice().sort(function (a, b) { return (b.v[5] + b.v[3]) - (a.v[5] + a.v[3]); });
+    if (s.length <= n + 1) return s;
+    var keep = s.slice(0, n), other = { name: "Other", v: Y.map(function (y, j) { return s.slice(n).reduce(function (a, r) { return a + (r.v[j] || 0); }, 0); }) };
+    return keep.concat([other]);
+  }
+  function nodeSeries(tb) {
+    var r = (tb.recaps || []).filter(function (x) { return x.title === "By node"; })[0];
+    var rows = (r ? r.rows : []).map(function (x) { return { name: x.name, v: x.v.cap }; }).filter(function (x) { return x.v.some(function (q) { return q > 0; }); });
+    if (rows.length > 8) { var o = { name: "Other", v: Y.map(function (y, j) { return rows.slice(7).reduce(function (a, q) { return a + (q.v[j] || 0); }, 0); }) }; rows = rows.slice(0, 7).concat([o]); }
+    return rows;
+  }
+  function chartsBlock() {
+    var f = document.createDocumentFragment(), S = D.summary, U = D.asml_units;
+    f.appendChild(el("h2", "", "Tool installs"));
+    var g1 = el("div", "charts");
+    g1.appendChild(stackChart("EUV installs", "units", [{ name: "High-NA", v: S.grand.hna }, { name: "Low-NA", v: S.grand.lna }], "units", "euv"));
+    var byCo = foldTop(U.euv.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
+    g1.appendChild(stackChart("EUV installs by company", "units", byCo, "units", "euv"));
+    var ar = foldTop(U.arfi.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
+    g1.appendChild(stackChart("ArFi installs by company", "units", ar, "units", "arfi"));
+    f.appendChild(g1);
+    D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; }).forEach(function (s) {
+      f.appendChild(el("h2", "", esc(s.title) + ": capacity by node"));
+      f.appendChild(el("div", "note", "Year-end capacity, kwspm. Newest node on top. Each chart has its own scale."));
+      var g = el("div", "charts");
+      s.tables.forEach(function (tb) { var ser = nodeSeries(tb); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap")); });
+      f.appendChild(g);
+    });
+    return f;
+  }
+
   function overview() {
     var f = document.createDocumentFragment(), S = D.summary, g = S.grand;
     var k = el("div", "kpis");
@@ -179,13 +280,13 @@
       .forEach(function (x) { k.appendChild(el("div", "kpi", '<div class="n">' + x[0] + '</div><div class="v">' + fmt(x[1], "euv") + '</div><div class="s">' + x[2] + "</div>")); });
     f.appendChild(k);
     f.appendChild(el("h2", "", "Totals"));
-    f.appendChild(el("div", "note", "Segment totals, then the buckets for fabs not yet tracked. The grand total equals ASML's unit totals (shown in italics for EUV and ArFi)."));
+    f.appendChild(el("div", "note", "Segment totals, then the buckets for fabs not yet tracked. The grand total equals ASML's unit totals."));
     var card = el("div", "card");
     var extra = S.other.map(function (o) { return { name: "+ " + o.name, v: o.v, cls: "rc" }; });
-    var asml = blank(); asml.euv = S.asml.euv; asml.lna = S.asml.lna; asml.hna = S.asml.hna; asml.arfi = S.asml.arfi;
     var wrap = namedTable(S.rows, { name: "= Total, all fabs", v: g }, extra);
-    var tbody = wrap.querySelector("tbody"); tbody.appendChild(labelRow("asml", "ASML units (model total)", LEFT_ONE, asml));
     card.appendChild(wrap); f.appendChild(card);
+    f.appendChild(chartsBlock());
+    f.appendChild(el("h2", "", "By company"));
     D.sections.forEach(function (s) {
       var d = el("details", "card"); d.open = true;
       d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(s.title) + ' by company<span class="k"><span>2030 cap <b>' + fmt(s.total.cap[5], "cap") + "</b></span></span>"));
