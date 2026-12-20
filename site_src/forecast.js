@@ -72,9 +72,7 @@
     var d = el("details", "card"); if (open) d.open = true;
     var k = t.total;
     var s = el("summary", "",
-      '<span class="chev">›</span><span class="dot" style="background:' + t.colour + '"></span>' + esc(t.company) +
-      '<span class="k"><span>2030 cap <b>' + fmt(k.cap[5], "cap") + '</b></span><span class="o">EUV 2030 <b>' + fmt(k.euv[5], "euv") +
-      '</b></span><span class="o">ArFi 2030 <b>' + fmt(k.arfi[5], "arfi") + "</b></span></span>");
+      '<span class="chev">›</span><span class="dot" style="background:' + (CO[t.company] || CO.Other) + '"></span>' + esc(t.company));
     d.appendChild(s);
     var wrap = el("div", "scroll"), tb = el("table");
     tb.appendChild(head(LEFT_LOGIC));
@@ -327,7 +325,7 @@
     f.appendChild(el("h2", "", "By company"));
     D.sections.forEach(function (s) {
       var d = el("details", "card"); d.open = true;
-      d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(s.title) + ' by company<span class="k"><span>2030 cap <b>' + fmt(s.total.cap[5], "cap") + "</b></span></span>"));
+      d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(s.title) + ' by company'));
       d.appendChild(namedTable(s.recap, { name: "= Total", v: s.total }));
       f.appendChild(d);
     });
@@ -350,7 +348,7 @@
     T.groups.forEach(function (g) {
       var key = "u|" + title + "|" + g.name, open = st.open[key] != null ? st.open[key] : st.rows, can = g.rows.length > 0;
       row("sub grp", (can ? '<span class="tg">' + (open ? "−" : "+") + "</span>" : '<span class="tg" style="visibility:hidden">+</span>') +
-        '<span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:' + g.colour + '"></span>' + esc(g.name), g.sub);
+        '<span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:' + (CO[g.name] || CO.Other) + '"></span>' + esc(g.name), g.sub);
       if (can) body.lastChild.onclick = function () { st.open[key] = !open; render(true); };
       if (open) g.rows.forEach(function (r) { row("kid", esc(r.name), r.v); });
     });
