@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Fab tracker: capacity and litho forecast review</title>
+<meta name="claude:search" content="A forecast review site for semiconductor lithography: yearly and quarterly installs of EUV Low-NA, High-NA and ArFi scanners by fab, installed base by scanner generation, fab capacity and a check of history against reported shipments. Clean dashboard with bar charts, scenario tables and a searchable fab table.">
+<style>
+/*__CSS__*/
+</style>
+<script>
+(function(){try{var t=localStorage.getItem('ft-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <h1>Fab tracker <span class="muted">· capacity and litho forecast</span></h1>
+      <p class="sub" id="build-meta"></p>
+    </div>
+    <button class="theme-btn" id="theme-btn" type="button" aria-label="Colour theme">Theme: auto</button>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="capacity" aria-selected="true">Capacity forecast</button>
+    <button role="tab" data-tab="overview">Litho forecast</button>
+    <button role="tab" data-tab="base">Installed base</button>
+    <button role="tab" data-tab="fabs">Fabs</button>
+    <button role="tab" data-tab="history">History check</button>
+    <button role="tab" data-tab="method">Method</button>
+  </nav>
+</header>
+
+<main>
+  <section id="tab-overview" class="tab-panel" role="tabpanel" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>EUV installs per year</h2>
+        <p class="note">Low-NA and High-NA scanners installed in leading-edge logic and DRAM fabs worldwide (China has no EUV). History is fitted to ASML reported units; the shaded area is our forecast.</p>
+      </div>
+      <div class="legend" id="lg-euv"></div>
+      <div class="chart" id="ch-euv"></div>
+      <details class="tbl"><summary>Table view</summary><div id="tb-euv"></div></details>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>EUV scenarios</h2>
+        <p class="note">Base: every fab gets its tools when its capacity plan needs them. Guided: EUV supply capped at ASML guidance (about 70 in 2026, 90 in 2027, 110 in 2028; 2029 on is our assumption), with excess demand slipping to later years. Upside: guided supply plus 15%. Low-NA plus High-NA. China has no EUV.</p>
+      </div>
+      <div id="tb-scn"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>ArFi installs per year</h2>
+        <p class="note">Immersion ArF scanners, same scope. History fitted to ASML total reported ArFi units, China included. Grey: ArFi going to fabs outside EUV logic and DRAM (NAND, mature, specialty), the separate other-fabs bucket. 2031-32 is low because the fab list has few phases starting after 2030.</p>
+      </div>
+      <div class="legend" id="lg-arfi"></div>
+      <div class="chart" id="ch-arfi"></div>
+      <details class="tbl"><summary>Table view</summary><div id="tb-arfi"></div></details>
+    </div>
+    <div class="card">
+      <details class="tbl open-plain"><summary><h2 class="inline">Other tool types (bottom-up, not anchored to reported units)</h2></summary>
+        <p class="note">Tool counts from the WFE tool-intensity model, applied to the same capacity. Not yet reconciled to any reported shipments; indicative only.</p>
+        <div class="seg" id="other-seg"></div>
+        <div id="tb-other"></div>
+      </details>
+    </div>
+  </section>
+
+  <section id="tab-base" class="tab-panel" role="tabpanel" hidden>
+    <div class="card">
+      <div class="card-head">
+        <h2>Where every EUV tool is: installed base by fab</h2>
+        <p class="note">Year-end Low-NA and High-NA tools in each fab phase. "Placed by estimate" counts ASML units that no phase's own plan called for, placed in EUV phases running in the same sales region at the time; they need fab-level evidence. Sorted by tools at end 2025.</p>
+      </div>
+      <div id="tb-byfab"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>EUV installed base by scanner generation</h2>
+        <p class="note">Year-end installed base. China has no EUV. Each install is tagged with the generation shipping at the time.</p>
+      </div>
+      <div class="legend" id="lg-gen"></div>
+      <div class="chart" id="ch-gen"></div>
+      <details class="tbl"><summary>Table view</summary><div id="tb-gen"></div></details>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>EUV installed base by company</h2>
+        <p class="note">"Untracked" is ASML units not yet tied to a fab phase, split by ASML sales region.</p>
+      </div>
+      <div class="legend" id="lg-co"></div>
+      <div class="chart" id="ch-co"></div>
+      <details class="tbl"><summary>Table view</summary><div id="tb-co"></div></details>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Upgrade-eligible EUV base</h2>
+        <p class="note">Installed NXE tools of generations for which throughput upgrade packages are offered (counted, not priced).</p>
+      </div>
+      <div class="legend" id="lg-upg"></div>
+      <div class="chart" id="ch-upg"></div>
+      <details class="tbl"><summary>Table view by company</summary><div id="tb-upg"></div></details>
+    </div>
+  </section>
+
+  <section id="tab-capacity" class="tab-panel" role="tabpanel">
+    <div class="card">
+      <div class="ctl-row">
+        <div class="seg" id="gt-seg"></div>
+        <div class="seg" id="gt-metric"></div>
+        <select id="gt-co" aria-label="Company"></select>
+      </div>
+      <p class="note gt-note">By company, then node: each fab, a node subtotal, then the company total. First tool is the first EUV tool (or first ArFi tool where a phase has no EUV). Shaded years are forecast.</p>
+      <div class="gt-wrap" id="gt-company"></div>
+    </div>
+    <div class="card">
+      <h2 class="gt-h">By node, all companies</h2>
+      <div class="gt-wrap" id="gt-node"></div>
+    </div>
+    <div class="card">
+      <h2 class="gt-h">Capacity by company, quarterly</h2>
+      <div class="seg" id="cap-seg"></div>
+      <div class="legend" id="lg-cap"></div>
+      <div class="chart" id="ch-cap"></div>
+      <details class="tbl"><summary>Table view (year-end)</summary><div id="tb-cap"></div></details>
+    </div>
+  </section>
+
+  <section id="tab-fabs" class="tab-panel" role="tabpanel" hidden>
+    <div class="card" id="phase-detail" hidden></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Fab phases</h2>
+        <p class="note">Every phase in the registry. Click a row for its quarterly installs and capacity. Install totals cover 1Q19 to 4Q30. Phases that ramp after 2030 stay in the registry and show their installs up to 4Q30.</p>
+      </div>
+      <div class="filters">
+        <input type="search" id="fab-q" placeholder="Search company, fab, node, notes…" aria-label="Search phases">
+        <select id="fab-seg" aria-label="Segment"><option value="">All segments</option><option value="logic">Logic</option><option value="dram">DRAM</option></select>
+        <select id="fab-mod" aria-label="Model status"><option value="">All phases</option><option value="m">Modelled only</option><option value="c">With conflicts</option></select>
+        <span class="count" id="fab-count"></span>
+      </div>
+      <div class="table-wrap tall"><table class="data fabs" id="fab-table"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-history" class="tab-panel" role="tabpanel" hidden>
+    <div class="card">
+      <div class="card-head">
+        <h2>History check: ASML reported units vs model</h2>
+        <p class="note">Per quarter, installs in tracked phases plus untracked must equal ASML reported units (shipments lagged one quarter). Bottom-up demand above what ASML shipped waits in a queue.</p>
+      </div>
+      <div class="seg" id="hist-seg"></div>
+      <div class="legend" id="lg-hist"></div>
+      <div class="chart" id="ch-hist"></div>
+      <h3>Queue of bottom-up demand not yet shipped</h3>
+      <div class="legend" id="lg-queue"></div>
+      <div class="chart short" id="ch-queue"></div>
+      <div class="checkline" id="hist-check"></div>
+      <details class="tbl"><summary>Table view</summary><div id="tb-hist"></div></details>
+    </div>
+  </section>
+
+  <section id="tab-method" class="tab-panel" role="tabpanel" hidden>
+    <div class="card prose" id="method"></div>
+  </section>
+</main>
+<footer class="foot"><p>Review build. Model outputs are a working forecast, not verified; see Method.</p></footer>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script>
+/*__DATA__*/
+</script>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>

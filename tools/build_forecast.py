@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""Build the forecast site: one self-contained HTML page laid out like the fab model sheets.
+
+Tables, per section (advanced logic ex-China, DRAM ex-China, China logic, China DRAM):
+  logic: one table per company, fab-phase rows grouped by node family (newest first), a subtotal
+         per node family, a node recap block and the company total.
+  dram:  one table per vendor, fab-phase rows in fab order, then two recap blocks (by node and by
+         fab) and the vendor total.
+Each row carries five metrics for 2025-2030: year-end capacity (kwspm), EUV installs (all),
+EUV Low-NA, EUV High-NA and ArFi installs (ASML revenue-recognition basis).
+
+Reads only the model exports and the registry; the data is inlined into the page. Standard
+library only. Usage: python3 site/tools/build_forecast.py [--exports DIR] [--registry DIR] [--out FILE]
+"""
+
+import argparse
+import csv
+import datetime as _dt
+import json
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(os.path.dirname(HERE), "site_src")
+ROOT = os.path.dirname(os.path.dirname(HERE))
+
+YEARS = list(range(2025, 2031))
+METRICS = ["cap", "euv", "lna", "hna", "arfi"]
+
+# Node families for logic, newest first. Anything not listed becomes its own family.
+LOGIC_FAMILIES = [
+    ("A7", ["A7"]),
+    ("A10", ["A10"]),
+    ("A14", ["A14"]),
+    ("N2 / A16", ["N2", "A16"]),
+    ("N3", ["N3"]),
+    ("N5", ["N5"]),
+    ("N7 / N6", ["N7", "N6"]),
+    ("Intel 7A", ["Intel 7A"]),
+    ("Intel 10A", ["Intel 10A"]),
+    ("Intel 14A", ["Intel 14A"]),
+    ("Intel 18A", ["Intel 18A"]),
+    ("Intel 3 / 4", ["Intel 3", "Intel 4"]),
+    ("Intel 7", ["Intel 7"]),
+    ("SF1.0", ["SF1.0"]),
+    ("SF1.4", ["SF1.4"]),
+    ("SF2", ["SF2"]),
+    ("SF3", ["SF3"]),
+    ("SF4", ["SF4"]),
+    ("Rapidus 1.4HP", ["Rapidus 1.4HP"]),
+    ("Rapidus 2HP", ["Rapidus 2HP"]),
+]
+DRAM_NODE_ORDER = ["0b", "0a", "1d", "1c", "1b", "1a", "1z"]
+
+LOGIC_COMPANIES = ["TSMC", "Intel", "TeraFab", "Samsung Foundry", "Rapidus"]
+DRAM_COMPANIES = ["Samsung", "SK Hynix", "Micron", "Nanya", "Winbond"]
+
+COMPANY_COLOUR = {
+    "TSMC": "#c8102e", "Intel": "#0068b5", "TeraFab": "#5b6b7a", "Samsung Foundry": "#1428a0",
+    "Samsung": "#1428a0", "SK Hynix": "#7b2d8b", "Micron": "#0f7b6c", "Nanya": "#b36b00",
+    "Winbond": "#8a5a2b", "Rapidus": "#d14d00", "SMIC": "#a83232", "Huawei": "#cf0a2c",
+    "CXMT": "#2f6f9f",
+}
+
+
+def read_csv(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def fnum(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def zero():
+    return {m: [0.0] * len(YEARS) for m in METRICS}
+
+
+def add(a, b):
+    for m in METRICS:
+        a[m] = [x + y for x, y in zip(a[m], b[m])]
+    return a
+
+
+def rnd(v):
+    return {m: [round(x, 1) if m == "cap" else round(x, 2) for x in v[m]] for m in METRICS}
+
+
+def load_registry(reg_dir):
+    """phase_id -> registry row; China files win for China phases."""
+    reg = {}
+    files = [("fab_phases_logic.csv", False), ("fab_phases_dram.csv", False),
+             ("fab_phases_unannounced.csv", False),
+             (os.path.join("china", "fab_phases_china_logic.csv"), True),
+             (os.path.join("china", "fab_phases_china_dram.csv"), True)]
+    for fn, is_china in files:
+        for r in read_csv(os.path.join(reg_dir, fn)):
+            r = dict(r)
+            r["_china"] = is_china or r.get("china") == "Y" or r.get("country") == "China"
+            if is_china or r["phase_id"] not in reg:
+                reg[r["phase_id"]] = r
+    return reg
+
+
+def load_cleanroom(reg_dir):
+    return {r["phase_id"]: r for r in read_csv(os.path.join(reg_dir, "cleanroom.csv"))}
+
+
+def yearly(row, quarters, kind):
+    out = []
+    for y in YEARS:
+        yy = "%02d" % (y % 100)
+        if kind == "cap":
+            out.append(fnum(row.get("4Q" + yy)))
+        else:
+            out.append(sum(fnum(row.get("%dQ%s" % (q, yy))) for q in range(1, 5)))
+    return out
+
+
+def load_phases(path):
+    rows = read_csv(path)
+    phases, buckets = {}, {}
+    for r in rows:
+        s = r.get("series", "")
+        if s.startswith("arfi"):
+            k = "arfi"
+        elif s == "capacity_kwspm":
+            k = "cap"
+        elif s == "euv_lna":
+            k = "lna"
+        elif s == "euv_hna":
+            k = "hna"
+        else:
+            continue
+        if r["phase_id"] in ("bucket", "untracked"):
+            key = (r["company"], r["fab"], r["phase"])
+            b = buckets.setdefault(key, {"label": r["company"], "fab": r["fab"], "phase": r["phase"], "v": zero()})
+            b["v"][k] = [a + c for a, c in zip(b["v"][k], yearly(r, None, k))]
+            continue
+        p = phases.setdefault(r["phase_id"], {
+            "id": r["phase_id"], "segment": r["segment"], "company": r["company"], "fab": r["fab"],
+            "phase": r["phase"], "node": r["node"], "first_tool": r["first_tool"], "hvm": r["hvm"],
+            "v": zero()})
+        vals = yearly(r, None, k)
+        p["v"][k] = [a + c for a, c in zip(p["v"][k], vals)] if k == "arfi" else vals
+    for p in list(phases.values()) + list(buckets.values()):
+        p["v"]["euv"] = [a + b for a, b in zip(p["v"]["lna"], p["v"]["hna"])]
+    return phases, buckets
+
+
+def is_empty(v):
+    return all(abs(x) < 1e-9 for m in METRICS for x in v[m])
+
+
+def family_of(node):
+    for fam, members in LOGIC_FAMILIES:
+        if node in members:
+            return fam
+    return node or "Other"
+
+
+def fam_rank(fam):
+    names = [f for f, _ in LOGIC_FAMILIES]
+    return names.index(fam) if fam in names else len(names)
+
+
+def dram_node(node):
+    m = re.match(r"\s*(0[ab]|1[a-dz])\b", node or "")
+    return m.group(1) if m else (node or "n/a")
+
+
+def dram_rank(n):
+    return DRAM_NODE_ORDER.index(n) if n in DRAM_NODE_ORDER else len(DRAM_NODE_ORDER)
+
+
+def row_out(p, reg, cr):
+    g = reg.get(p["id"], {})
+    loc = ", ".join(x for x in (g.get("city", ""), g.get("country", "")) if x and x != "TBA")
+    fab = p["fab"] or g.get("fab", "")
+    if p["id"].startswith("unannounced-"):
+        fab = "Unannounced capacity"
+    c = cr.get(p["id"], {})
+    return {
+        "fab": fab, "loc": loc, "phase": p["phase"], "node": p["node"],
+        "status": g.get("status", ""), "ft": p["first_tool"], "hvm": p["hvm"],
+        "cr": c.get("cr_sqft") or c.get("cleanroom_sqft") or "",
+        "v": rnd(p["v"]),
+    }
+
+
+def sort_key_fab(p):
+    return (p["id"].startswith("unannounced-"), p["fab"] or "~", p["phase"] or "", p["id"])
+
+
+def logic_table(company, plist, reg, cr, extra=None):
+    groups = {}
+    for p in plist:
+        groups.setdefault(family_of(p["node"]), []).append(p)
+    out_groups, recap, total = [], [], zero()
+    for fam in sorted(groups, key=fam_rank):
+        rows = sorted(groups[fam], key=lambda p: (p["hvm"][2:] + p["hvm"][:1] if p["hvm"] else "99", sort_key_fab(p)))
+        sub = zero()
+        for p in rows:
+            add(sub, p["v"])
+        add(total, sub)
+        out_groups.append({"name": fam, "rows": [row_out(p, reg, cr) for p in rows], "sub": rnd(sub)})
+        recap.append({"name": fam, "v": rnd(sub)})
+    if extra:
+        rows = [{"fab": b["fab"], "loc": "", "phase": b["phase"], "node": "", "status": "", "ft": "", "hvm": "",
+                 "cr": "", "v": rnd(b["v"])} for b in extra]
+        sub = zero()
+        for b in extra:
+            add(sub, b["v"])
+        add(total, sub)
+        out_groups.append({"name": "Development and pilot (no wafer capacity)", "rows": rows, "sub": rnd(sub)})
+        recap.append({"name": "Development and pilot", "v": rnd(sub)})
+    return {"company": company, "colour": COMPANY_COLOUR.get(company, "#555"), "kind": "logic",
+            "groups": out_groups, "recaps": [{"title": "By node", "rows": recap}], "total": rnd(total)}, total
+
+
+def dram_table(company, plist, reg, cr):
+    rows = sorted(plist, key=sort_key_fab)
+    by_node, by_fab, total = {}, {}, zero()
+    for p in rows:
+        add(total, p["v"])
+        add(by_node.setdefault(dram_node(p["node"]), zero()), p["v"])
+        fab = "Unannounced capacity" if p["id"].startswith("unannounced-") else (p["fab"] or "TBA")
+        add(by_fab.setdefault(fab, zero()), p["v"])
+    node_recap = [{"name": n, "v": rnd(by_node[n])} for n in sorted(by_node, key=dram_rank)]
+    fab_recap = [{"name": f, "v": rnd(by_fab[f])} for f in by_fab]
+    return {"company": company, "colour": COMPANY_COLOUR.get(company, "#555"), "kind": "dram",
+            "groups": [{"name": None, "rows": [row_out(p, reg, cr) for p in rows], "sub": None}],
+            "recaps": [{"title": "By node", "rows": node_recap}, {"title": "By fab", "rows": fab_recap}],
+            "total": rnd(total)}, total
+
+
+def build(exports, reg_dir):
+    reg = load_registry(reg_dir)
+    cr = load_cleanroom(reg_dir)
+    phases, buckets = load_phases(os.path.join(exports, "v3_phase_quarterly.csv"))
+
+    sec = {("logic", False): {}, ("dram", False): {}, ("logic", True): {}, ("dram", True): {}}
+    for p in phases.values():
+        if is_empty(p["v"]):
+            continue
+        g = reg.get(p["id"], {})
+        china = bool(g.get("_china")) or g.get("country") == "China"
+        seg = p["segment"] if p["segment"] in ("logic", "dram") else (g.get("segment") or "logic")
+        sec[(seg, china)].setdefault(p["company"], []).append(p)
+
+    intel_dev = [b for k, b in buckets.items() if b["label"] == "Intel" and not is_empty(b["v"])]
+
+    def order(names, pref):
+        return [c for c in pref if c in names] + sorted(c for c in names if c not in pref)
+
+    sections, totals = [], {}
+    for (seg, china), title, sid in [(("logic", False), "Advanced logic, ex-China", "logic"),
+                                     (("dram", False), "DRAM, ex-China", "dram"),
+                                     (("logic", True), "China logic", "cn-logic"),
+                                     (("dram", True), "China DRAM", "cn-dram")]:
+        comps = sec[(seg, china)]
+        tables, seg_total, comp_recap = [], zero(), []
+        for c in order(comps, LOGIC_COMPANIES if seg == "logic" else DRAM_COMPANIES):
+            if seg == "logic":
+                t, tot = logic_table(c, comps[c], reg, cr, intel_dev if (c == "Intel" and not china) else None)
+            else:
+                t, tot = dram_table(c, comps[c], reg, cr)
+            tables.append(t)
+            add(seg_total, tot)
+            comp_recap.append({"name": c, "v": rnd(tot)})
+        totals[sid] = seg_total
+        sections.append({"id": sid, "title": title, "tables": tables, "recap": comp_recap, "total": rnd(seg_total)})
+
+    # Buckets not tied to a tracked phase (ex the Intel development row already shown).
+    other = []
+    for k, b in buckets.items():
+        if b["label"] == "Intel" or is_empty(b["v"]):
+            continue
+        other.append({"name": b["label"], "v": rnd(b["v"])})
+    other_total = zero()
+    for o in other:
+        add(other_total, o["v"])
+
+    annual = {}
+    for r in read_csv(os.path.join(exports, "v3_annual.csv")):
+        if r["basis"] == "total installs":
+            annual[r["tool"]] = [fnum(r.get(str(y))) for y in YEARS]
+    asml = {"lna": annual.get("EUV Low-NA", [0] * 6), "hna": annual.get("EUV High-NA", [0] * 6),
+            "arfi": annual.get("ArFi", [0] * 6)}
+    asml["euv"] = [a + b for a, b in zip(asml["lna"], asml["hna"])]
+
+    def tot(*ids):
+        t = zero()
+        for i in ids:
+            add(t, totals[i])
+        return t
+
+    tracked = tot("logic", "dram", "cn-logic", "cn-dram")
+    grand = add(add(zero(), tracked), other_total)
+    summary = {
+        "rows": [
+            {"name": "Advanced logic, ex-China", "v": rnd(totals["logic"]), "cls": "seg"},
+            {"name": "DRAM, ex-China", "v": rnd(totals["dram"]), "cls": "seg"},
+            {"name": "Logic + DRAM, ex-China", "v": rnd(tot("logic", "dram")), "cls": "sub"},
+            {"name": "China logic", "v": rnd(totals["cn-logic"]), "cls": "seg"},
+            {"name": "China DRAM", "v": rnd(totals["cn-dram"]), "cls": "seg"},
+            {"name": "Logic incl. China", "v": rnd(tot("logic", "cn-logic")), "cls": "sub"},
+            {"name": "DRAM incl. China", "v": rnd(tot("dram", "cn-dram")), "cls": "sub"},
+            {"name": "All tracked fabs", "v": rnd(tracked), "cls": "sub"},
+        ],
+        "other": other,
+        "grand": rnd(grand),
+        "asml": {m: [round(x, 1) for x in asml[m]] for m in ("euv", "lna", "hna", "arfi")},
+    }
+    asml_units = build_asml(exports, phases, buckets, annual)
+    method = build_method(exports, os.path.join(os.path.dirname(reg_dir.rstrip("/")), "..", "assumptions"), reg_dir)
+    return {
+        "asml_units": asml_units, "method": method,
+        "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "years": YEARS, "sections": sections, "summary": summary,
+    }
+
+
+def yidx(q):
+    m = re.fullmatch(r"([1-4])Q(\d\d)", q or "")
+    if not m:
+        return None
+    y = 2000 + int(m.group(2))
+    return YEARS.index(y) if y in YEARS else None
+
+
+def build_asml(exports, phases, buckets, annual):
+    """Installs by tool model, grouped by company, for EUV and ArFi."""
+    def table(fam_rows, total_by_comp, order_pref, extra_rows):
+        comp = {}
+        for company, model, i in fam_rows:
+            c = comp.setdefault(company, {})
+            c.setdefault(model, [0] * len(YEARS))[i] += 1
+        for company, t in total_by_comp.items():
+            c = comp.setdefault(company, {})
+            got = [sum(v[i] for v in c.values()) for i in range(len(YEARS))]
+            gap = [round(t[i] - got[i], 2) for i in range(len(YEARS))]
+            if any(abs(g) > 0.01 for g in gap):
+                c["Model not assigned (history)"] = gap
+        groups, grand = [], [0.0] * len(YEARS)
+        names = [n for n in order_pref if n in comp] + sorted(n for n in comp if n not in order_pref)
+        for company in names:
+            models = comp[company]
+            rows = [{"name": m, "v": [round(x, 1) for x in v]} for m, v in sorted(models.items(), key=lambda kv: (kv[0].startswith("Model"), kv[0].startswith("EXE"), kv[0]))]
+            sub = [round(sum(v[i] for v in models.values()), 1) for i in range(len(YEARS))]
+            if not any(sub):
+                continue
+            grand = [a + b for a, b in zip(grand, sub)]
+            groups.append({"name": company, "colour": COMPANY_COLOUR.get(company, "#555"), "rows": rows, "sub": sub})
+        for name, v in extra_rows:
+            if any(v):
+                groups.append({"name": name, "colour": "#555", "rows": [], "sub": [round(x, 1) for x in v]})
+                grand = [a + b for a, b in zip(grand, v)]
+        return {"groups": groups, "total": [round(x, 1) for x in grand]}
+
+    pref = LOGIC_COMPANIES + DRAM_COMPANIES
+    euv = []
+    for r in read_csv(os.path.join(exports, "v3_euv_tool_register.csv")):
+        i = yidx(r["install_quarter"])
+        if i is not None:
+            euv.append((r["company"] or "Not yet placed", r["model"], i))
+    euv_tab = table(euv, {}, pref, [])
+
+    arfi = []
+    for r in read_csv(os.path.join(exports, "v3_arfi_tool_register.csv")):
+        i = yidx(r["install_quarter"])
+        if i is not None:
+            arfi.append((r["company"], r["model"], i))
+    tot = {}
+    for p in phases.values():
+        if any(p["v"]["arfi"]):
+            t = tot.setdefault(p["company"], [0.0] * len(YEARS))
+            tot[p["company"]] = [a + b for a, b in zip(t, p["v"]["arfi"])]
+    extra = [(b["label"], b["v"]["arfi"]) for k, b in buckets.items() if b["label"] != "Intel" and any(b["v"]["arfi"])]
+    arfi_tab = table(arfi, tot, pref, extra)
+    return {"euv": euv_tab, "arfi": arfi_tab,
+            "asml": {"euv": [a + b for a, b in zip(annual.get("EUV Low-NA", [0] * 6), annual.get("EUV High-NA", [0] * 6))],
+                     "arfi": annual.get("ArFi", [0] * 6)}}
+
+
+def build_method(exports, assumptions_dir, reg_dir):
+    try:
+        import yaml
+    except ImportError:
+        yaml = None
+    a2 = a3 = {}
+    if yaml:
+        for fn in ("engine_v2.yaml", "engine_v3.yaml"):
+            path = os.path.join(ROOT, "assumptions", fn)
+            if os.path.exists(path):
+                d = yaml.safe_load(open(path)) or {}
+                if fn == "engine_v2.yaml":
+                    a2 = d
+                else:
+                    a3 = d
+    expo = {r["node"]: r for r in read_csv(os.path.join(ROOT, "assumptions", "wfe_litho_exposures.csv"))}
+    used = {}
+    for r in read_csv(os.path.join(exports, "v3_phase_map.csv")):
+        if r.get("capacity_basis") == "SKIPPED":
+            continue
+        k = r.get("litho_key") or r.get("wfe_node")
+        e = expo.get(k)
+        if not e:
+            continue
+        key = (r["segment"], r["node"], k)
+        if key not in used:
+            used[key] = {"segment": r["segment"], "node": r["node"], "wfe": k,
+                         "euv": e["euv_exposures"], "hna": e["highna_exposures"],
+                         "arfi": e["arfi_best_exposures"], "proxy": (r.get("note") or "").startswith("proxy")}
+    layers = sorted(used.values(), key=lambda x: (x["segment"] != "logic", fam_rank(family_of(x["node"])) if x["segment"] == "logic" else dram_rank(dram_node(x["node"])), x["node"]))
+
+    def step(d):
+        return {str(k): v for k, v in (d or {}).items()}
+    gen = a3.get("euv_generation_speed") or {}
+    return {
+        "layers": layers,
+        "wppd": a2.get("wppd"), "uptime": a2.get("uptime"),
+        "euv_wph": step((gen.get("euv_lna") or {}).get("spec_by_install_year")),
+        "hna_wph": step((gen.get("euv_hna") or {}).get("spec_by_install_year")),
+        "arfi_wph": step((a3.get("arfi_model_speed") or {}).get("spec_by_install_year")),
+        "arfi_china_wph": (a3.get("arfi_model_speed") or {}).get("china_spec"),
+        "caps": {"euv_lna": step(a3.get("euv_lna_supply_cap")), "euv_hna": step(a3.get("euv_hna_supply_cap")),
+                 "arfi": step(a3.get("arfi_supply_cap"))},
+        "arfi_china_first": step(a3.get("arfi_china_first")),
+        "arfi_models": a3.get("arfi_models_by_install_year"),
+    }
+
+
+def render(data, out):
+    def rd(n):
+        with open(os.path.join(SRC, n), encoding="utf-8") as f:
+            return f.read()
+    html = rd("forecast.html")
+    html = html.replace("/*__CSS__*/", rd("forecast.css"))
+    html = html.replace("/*__JS__*/", rd("forecast.js"))
+    html = html.replace("/*__DATA__*/", "window.FC=" + json.dumps(data, separators=(",", ":")) + ";")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(html)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exports", default=os.path.join(ROOT, "exports"))
+    ap.add_argument("--registry", default=os.path.join(ROOT, "data", "registry"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "site_build", "forecast", "index.html"))
+    ap.add_argument("--json", help="also write the data as JSON here")
+    a = ap.parse_args()
+    data = build(a.exports, a.registry)
+    if a.json:
+        with open(a.json, "w") as f:
+            json.dump(data, f, indent=1)
+    render(data, a.out)
+    print("wrote", a.out)
+
+
+if __name__ == "__main__":
+    main()

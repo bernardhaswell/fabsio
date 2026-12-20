@@ -1,0 +1,8 @@
+dist/
+data/
+**/data/
+site_build/
+*.csv
+__pycache__/
+*.pyc
+.DS_Store
