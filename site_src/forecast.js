@@ -281,13 +281,13 @@
      ["EUV 2030", g.euv[5], "High-NA " + fmt(g.hna[5], "hna")], ["ArFi 2028", g.arfi[3], "ASML maximum"], ["ArFi 2030", g.arfi[5], "supply-capped"]]
       .forEach(function (x) { k.appendChild(el("div", "kpi", '<div class="n">' + x[0] + '</div><div class="v">' + fmt(x[1], "euv") + '</div><div class="s">' + x[2] + "</div>")); });
     f.appendChild(k);
+    f.appendChild(chartsBlock());
     f.appendChild(el("h2", "", "Totals"));
     f.appendChild(el("div", "note", "Segment totals, then the buckets for fabs not yet tracked. The grand total equals ASML's unit totals."));
     var card = el("div", "card");
     var extra = S.other.map(function (o) { return { name: "+ " + o.name, v: o.v, cls: "rc" }; });
     var wrap = namedTable(S.rows, { name: "= Total, all fabs", v: g }, extra);
     card.appendChild(wrap); f.appendChild(card);
-    f.appendChild(chartsBlock());
     f.appendChild(el("h2", "", "By company"));
     D.sections.forEach(function (s) {
       var d = el("details", "card"); d.open = true;
