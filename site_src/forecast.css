@@ -128,3 +128,13 @@ tr.kid{background:#0d0d0f}
 .summary p.lead{color:var(--tx);font-size:17px;line-height:1.45;letter-spacing:-.01em}
 .summary b{color:var(--tx);font-weight:650}
 .summary p.fine{color:var(--tx3);font-size:12px}
+
+main{max-width:1380px;margin:0 auto}
+.chart{display:flex;flex-direction:column}
+.chart .lg{min-height:34px;align-content:flex-start}
+.chart .cv{margin-top:auto}
+.summary{max-width:none;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.summary p.lead{max-width:980px}
+.summary p{max-width:980px}
+.card .scroll{overflow-x:auto}
+.card table{margin:0 auto}

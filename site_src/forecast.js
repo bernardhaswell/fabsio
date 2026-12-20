@@ -255,6 +255,7 @@
   function chartsBlock() {
     var f = document.createDocumentFragment(), S = D.summary, U = D.asml_units;
     f.appendChild(el("h2", "", "Tool installs"));
+    f.appendChild(el("div", "note", "Units a year, on an ASML revenue-recognition basis."));
     var g1 = el("div", "charts");
     g1.appendChild(stackChart("EUV installs", "units", [{ name: "High-NA", v: S.grand.hna }, { name: "Low-NA", v: S.grand.lna }], "units", "euv"));
     var byCo = foldTop(U.euv.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
@@ -262,13 +263,16 @@
     var ar = foldTop(U.arfi.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
     g1.appendChild(stackChart("ArFi installs by company", "units", ar, "units", "arfi"));
     f.appendChild(g1);
-    var SKIP = { "Rapidus": 1, "TeraFab": 1, "Nanya": 1, "Winbond": 1 }, secs = D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; }), capMax = 0;
-    secs.forEach(function (s) { s.tables.forEach(function (tb) { if (!SKIP[tb.company]) capMax = Math.max(capMax, Math.max.apply(null, tb.total.cap)); }); });
+    // TSMC on its own scale; Intel and Samsung Foundry share one; the DRAM makers share one
+    var SKIP = { "Rapidus": 1, "TeraFab": 1, "Nanya": 1, "Winbond": 1 }, secs = D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; });
+    function grp(s, c) { return s.id === "dram" ? "dram" : c === "TSMC" ? "tsmc" : "logic"; }
+    var gmax = {};
+    secs.forEach(function (s) { s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var k = grp(s, tb.company); gmax[k] = Math.max(gmax[k] || 0, Math.max.apply(null, tb.total.cap)); }); });
     secs.forEach(function (s) {
-      f.appendChild(el("h2", "", esc(s.title) + ": capacity by node"));
-      f.appendChild(el("div", "note", "Year-end capacity, kwspm. Newest node on top. All capacity charts share one scale."));
+      f.appendChild(el("h2", "", (s.id === "logic" ? "Logic" : "DRAM") + " capacity by node, ex-China"));
+      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwspm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwspm, newest node on top. All three share one scale."));
       var g = el("div", "charts");
-      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = nodeSeries(tb); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", capMax * 1.08)); });
+      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = nodeSeries(tb); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
       f.appendChild(g);
     });
     return f;
