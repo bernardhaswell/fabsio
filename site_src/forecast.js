@@ -119,7 +119,7 @@
       numCells(tr, blank()); body.appendChild(tr);
       rc.rows.forEach(function (r) { body.appendChild(labelRow("rc", "+ " + esc(r.name), LEFT_LOGIC, r.v)); });
     });
-    body.appendChild(labelRow("tot", "= " + esc(t.company) + (t.kind === "logic" ? " advanced logic" : " DRAM"), LEFT_LOGIC, t.total));
+    body.appendChild(labelRow("tot", "= " + esc(t.company), LEFT_LOGIC, t.total));
     tb.appendChild(body); wrap.appendChild(tb); d.appendChild(wrap);
     return d;
   }
@@ -150,7 +150,7 @@
       body.appendChild(tr);
       if (open) parts.forEach(function (p) { body.appendChild(labelRow("kid", esc(p.name), LEFT_ONE, p.v)); });
     });
-    body.appendChild(labelRow("tot grand", "= " + esc(s.title), LEFT_ONE, s.total));
+    body.appendChild(labelRow("tot grand", "= Total", LEFT_ONE, s.total));
     tb.appendChild(body); wrap.appendChild(tb); return wrap;
   }
 
@@ -183,13 +183,13 @@
     var card = el("div", "card");
     var extra = S.other.map(function (o) { return { name: "+ " + o.name, v: o.v, cls: "rc" }; });
     var asml = blank(); asml.euv = S.asml.euv; asml.lna = S.asml.lna; asml.hna = S.asml.hna; asml.arfi = S.asml.arfi;
-    var wrap = namedTable(S.rows, { name: "= All installs (all fabs and buckets)", v: g }, extra);
+    var wrap = namedTable(S.rows, { name: "= Total, all fabs", v: g }, extra);
     var tbody = wrap.querySelector("tbody"); tbody.appendChild(labelRow("asml", "ASML units (model total)", LEFT_ONE, asml));
     card.appendChild(wrap); f.appendChild(card);
     D.sections.forEach(function (s) {
       var d = el("details", "card"); d.open = true;
       d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(s.title) + ' by company<span class="k"><span>2030 cap <b>' + fmt(s.total.cap[5], "cap") + "</b></span></span>"));
-      d.appendChild(namedTable(s.recap, { name: "= " + s.title, v: s.total }));
+      d.appendChild(namedTable(s.recap, { name: "= Total", v: s.total }));
       f.appendChild(d);
     });
     return f;
