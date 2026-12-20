@@ -195,7 +195,7 @@
       "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
   }
   // series: [{name, v:[6 numbers]}] in slot order; stacked bottom = last series (oldest) so newest sits on top
-  function stackChart(title, sub, series, unit, kind) {
+  function stackChart(title, sub, series, unit, kind, fixMax) {
     var card = el("div", "chart");
     card.appendChild(el("div", "ct", esc(title) + (sub ? '<span class="cs">' + esc(sub) + "</span>" : "")));
     var lg = el("div", "lg");
@@ -203,7 +203,7 @@
     if (series.length > 1) card.appendChild(lg);
     var W = 360, H = 200, L = 38, R = 6, T = 18, B = 22, pw = W - L - R, ph = H - T - B;
     var tot = Y.map(function (y, j) { return series.reduce(function (a, s) { return a + (s.v[j] || 0); }, 0); });
-    var step = Math.max(1, niceStep(Math.max.apply(null, tot) * 1.08 / 4)), nt = Math.ceil(Math.max.apply(null, tot) * 1.08 / step) || 1, mx = step * nt;
+    var top0 = fixMax || Math.max.apply(null, tot) * 1.08, step = Math.max(1, niceStep(top0 / 4)), nt = Math.ceil(top0 / step) || 1, mx = step * nt;
     var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "cv"); svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", title);
@@ -262,11 +262,13 @@
     var ar = foldTop(U.arfi.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
     g1.appendChild(stackChart("ArFi installs by company", "units", ar, "units", "arfi"));
     f.appendChild(g1);
-    D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; }).forEach(function (s) {
+    var SKIP = { "Rapidus": 1, "TeraFab": 1, "Nanya": 1, "Winbond": 1 }, secs = D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; }), capMax = 0;
+    secs.forEach(function (s) { s.tables.forEach(function (tb) { if (!SKIP[tb.company]) capMax = Math.max(capMax, Math.max.apply(null, tb.total.cap)); }); });
+    secs.forEach(function (s) {
       f.appendChild(el("h2", "", esc(s.title) + ": capacity by node"));
-      f.appendChild(el("div", "note", "Year-end capacity, kwspm. Newest node on top. Each chart has its own scale."));
+      f.appendChild(el("div", "note", "Year-end capacity, kwspm. Newest node on top. All capacity charts share one scale."));
       var g = el("div", "charts");
-      s.tables.forEach(function (tb) { var ser = nodeSeries(tb); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap")); });
+      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = nodeSeries(tb); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", capMax * 1.08)); });
       f.appendChild(g);
     });
     return f;
