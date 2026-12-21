@@ -398,7 +398,7 @@
     var dl = sec.logic.cap, dd = sec.dram.cap, ts = co("logic", "TSMC");
     var hero = el("div", "hero");
     hero.innerHTML =
-      '<div class="hl">Leading-edge capacity outside China roughly doubles by 2030.<span>Scanner demand follows, and immersion runs into ASML\'s ceiling.</span></div>' +
+      '<div class="hl">Leading-edge capacity outside China roughly doubles by 2030<span>Scanner demand follows, and immersion runs into ASML\'s ceiling.</span></div>' +
       '<div class="tiles">' +
       [["Logic capacity", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwpm, end-2025 to end-2030 · " + mult(dl) + " · TSMC " + n0(ts[5]), spark(dl, "#2a71e5", "line", "cap")],
        ["DRAM capacity", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwpm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6", "line", "cap")],
@@ -676,7 +676,7 @@
     });
   }
   function titleCase(root) {
-    var sel = "h1, h2, .hl, .ct .cn, details.card > summary, .chart .ct";
+    var sel = "h1, h2, .hl, .ct .cn, details.card > summary, .chart .ct, .tile .k, .kick, .node b";
     root.querySelectorAll(sel).forEach(function (e) {
       e.childNodes.forEach(function (n) { if (n.nodeType === 3 && n.nodeValue.trim()) n.nodeValue = tc(n.nodeValue); });
       e.querySelectorAll(":scope > .cn").forEach(function (c) { c.textContent = tc(c.textContent); });
