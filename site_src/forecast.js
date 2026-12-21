@@ -143,7 +143,7 @@
       var key = "s|" + s.id + "|" + t.company, open = st.open[key] != null ? st.open[key] : st.rows;
       var parts = t.kind === "logic" ? t.groups.map(function (g) { return { name: g.name, v: g.sub }; })
         : ((t.recaps.filter(function (x) { return x.title === "By fab"; })[0] || { rows: [] }).rows);
-      var tr = labelRow("sub grp", '<span class="tg">' + (open ? "−" : "+") + '</span><span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:' + t.colour + '"></span>' + esc(t.company), LEFT_ONE, t.total);
+      var tr = labelRow("sub grp", '<span class="tg">' + (open ? "−" : "+") + '</span><span class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:' + (CO[t.company] || CO.Other) + '"></span>' + esc(t.company), LEFT_ONE, t.total);
       tr.onclick = function () { st.open[key] = !open; render(true); };
       body.appendChild(tr);
       if (open) parts.forEach(function (p) { body.appendChild(labelRow("kid", esc(p.name), LEFT_ONE, p.v)); });
@@ -153,9 +153,53 @@
   }
 
   // ---------- views
+
+  var HERO_TXT = {
+    "logic": ["Advanced logic outside China", "Leading-edge foundry and IDM capacity at 7 nm-class and below, with the EUV and immersion scanners it implies."],
+    "dram": ["DRAM outside China", "Capacity by maker and node, from 1z to 0b, with the EUV layers each node adds."],
+    "cn-logic": ["Logic in China", "Advanced logic built without EUV. Every critical layer runs on export-licensed immersion tools."],
+    "cn-dram": ["DRAM in China", "Memory capacity in China, including foreign-owned fabs, on immersion only."]
+  };
+  function sum6(a) { return (a || []).reduce(function (x, y) { return x + (y || 0); }, 0); }
+  function coColour(name, i, warm) { return CO[name] || (warm ? ramp(45, 6) : ramp(250, 6))[Math.min(i, 5)]; }
+  function pageHero(s) {
+    var T = s.total, t5 = T.cap.length - 1, warm = s.id.indexOf("cn") === 0, hx = HERO_TXT[s.id] || [s.title, ""];
+    var lead = s.tables.slice().sort(function (a, b) { return b.total.cap[t5] - a.total.cap[t5]; })[0];
+    var share = T.cap[t5] ? Math.round(100 * lead.total.cap[t5] / T.cap[t5]) : 0;
+    var c1 = warm ? "#dd8123" : s.id === "dram" ? "#8b7cf6" : "#2a71e5";
+    var tiles = [["Capacity", fmt(T.cap[0], "cap") + "<em>→</em>" + fmt(T.cap[t5], "cap"), "kwpm, end-" + Y[0] + " to end-" + Y[t5] + " · " + (T.cap[0] ? mult(T.cap) : ""), spark(T.cap, c1, "line", "cap")]];
+    if (sum6(T.euv)) tiles.push(["EUV installs", fmt(sum6(T.euv), "euv"), "units " + Y[0] + "–" + Y[t5] + (sum6(T.hna) ? " · High-NA " + fmt(sum6(T.hna), "euv") : ""), spark(T.euv, "#3987e6", "bar", "euv")]);
+    tiles.push(["Immersion installs", fmt(sum6(T.arfi), "arfi"), "units " + Y[0] + "–" + Y[t5], spark(T.arfi, "#dd8123", "bar", "arfi")]);
+    var shares = s.tables.map(function (t, i) { return [t.company, T.cap[t5] ? t.total.cap[t5] / T.cap[t5] : 0, coColour(t.company, i, warm)]; }).filter(function (x) { return x[1] > 0.004; }).sort(function (a, b) { return b[1] - a[1]; });
+    var bar = '<div class="shr">' + shares.map(function (x) { return '<i style="flex:' + x[1] + ';background:' + x[2] + '" title="' + esc(x[0]) + '"></i>'; }).join("") + "</div>" +
+      '<div class="shl">' + shares.map(function (x) { return '<span><i style="background:' + x[2] + '"></i>' + esc(x[0]) + " <b>" + Math.round(100 * x[1]) + "%</b></span>"; }).join("") + "</div>";
+    tiles.push(["Share of " + Y[t5] + " capacity", esc(lead.company) + " <em></em>" + share + "%", "largest of " + s.tables.length + " companies", bar]);
+    var h = el("div", "hero" + (warm ? " warm" : ""));
+    h.innerHTML = '<div class="hl">' + esc(hx[0]) + "<span>" + esc(hx[1]) + "</span></div>" +
+      '<div class="tiles" style="grid-template-columns:repeat(' + tiles.length + ',minmax(0,1fr))">' + tiles.map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") + "</div>";
+    return h;
+  }
+  function sectionCharts(s) {
+    var f = document.createDocumentFragment(), warm = s.id.indexOf("cn") === 0, g = el("div", "charts");
+    var big = s.tables.filter(function (t) { return Math.max.apply(null, t.total.cap) > 0; });
+    var cos = big.map(function (t, i) { return { name: t.company, v: t.total.cap, c: coColour(t.company, i, warm) }; });
+    g.appendChild(stackChart("Capacity by company", "kwpm", cos, "kwpm", "cap", 0, true));
+    var tot = big.map(function (t) { return t.total; }).reduce(function (a, t) { Object.keys(t).forEach(function (k) { a[k] = a[k] || Y.map(function () { return 0; }); t[k].forEach(function (v, j) { a[k][j] += v || 0; }); }); return a; }, {});
+    if (sum6(s.total.euv)) g.appendChild(stackChart("EUV installs by company", "units", big.map(function (t, i) { return { name: t.company, v: t.total.euv, c: coColour(t.company, i, warm) }; }).filter(function (x) { return sum6(x.v); }), "units", "euv", 0, true));
+    g.appendChild(stackChart("Immersion installs by company", "units", big.map(function (t, i) { return { name: t.company, v: t.total.arfi, c: coColour(t.company, i, warm) }; }).filter(function (x) { return sum6(x.v); }), "units", "arfi", 0, true));
+    if (!sum6(s.total.euv)) {
+      var lead = big.slice().sort(function (a, b) { return sum6(b.total.cap) - sum6(a.total.cap); })[0];
+      var ser = tone(nodeSeries(lead), s.id === "cn-dram" || s.id === "dram" ? 290 : 255);
+      if (ser.length) g.appendChild(stackChart(lead.company + " by node", "kwpm", ser, "kwpm", "cap"));
+    }
+    f.appendChild(g);
+    return f;
+  }
   function section(id) {
     var s = D.sections.filter(function (x) { return x.id === id; })[0], f = document.createDocumentFragment();
-    f.appendChild(el("h2", "", esc(s.title)));
+    f.appendChild(pageHero(s));
+    f.appendChild(sectionCharts(s));
+    f.appendChild(el("h2", "", "Tables"));
     var note = id.indexOf("logic") >= 0
       ? "Each foundry by node family, newest first. Tap + on a node to see its fab phases."
       : "Each vendor by fab. Tap + on a fab to see its phases. A recap by node and the vendor total follow.";
@@ -209,10 +253,14 @@
       "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
   }
   // series: [{name, v:[6 numbers]}] in slot order; stacked bottom = last series (oldest) so newest sits on top
+  var GSEQ = 0;
   function stackChart(title, sub, series, unit, kind, fixMax, bottomFirst) {
     var col = function (i) { return series[i].c || PAL[i]; };
     var card = el("div", "chart");
-    card.appendChild(el("div", "ct", esc(title) + (sub ? '<span class="cs">' + esc(sub) + "</span>" : "")));
+    var tot0 = Y.map(function (y, j) { return series.reduce(function (a, s) { return a + (s.v[j] || 0); }, 0); });
+    var nL = tot0.length - 1, gm = tot0[0] > 0 ? tot0[nL] / tot0[0] : 0;
+    card.appendChild(el("div", "ct", '<span class="cn">' + esc(title) + '</span>' + (sub ? '<span class="cs">' + esc(sub) + "</span>" : "")));
+    card.appendChild(el("div", "chd", '<b>' + fmt(tot0[nL], kind) + '</b><span>in ' + Y[nL] + (gm ? ' · ' + (gm >= 10 ? Math.round(gm) : gm.toFixed(1)) + '× ' + Y[0] : '') + '</span>'));
     var lg = el("div", "lg");
     series.forEach(function (s, i) { lg.appendChild(el("span", "", '<i style="background:' + col(i) + '"></i>' + esc(s.name))); });
     if (series.length > 1) card.appendChild(lg);
@@ -222,23 +270,33 @@
     var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "cv"); svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", title);
-    function add(tag, at) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; }
+    function add(tag, at, par) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); (par || svg).appendChild(e); return e; }
+    var defs = add("defs", {}), gid = {};
+    function grad(c) {
+      if (gid[c]) return gid[c];
+      var id = "g" + (++GSEQ), lg2 = add("linearGradient", { id: id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+      add("stop", { offset: "0", "stop-color": c, "stop-opacity": 1 }, lg2);
+      add("stop", { offset: "1", "stop-color": c, "stop-opacity": 0.72 }, lg2);
+      return (gid[c] = "url(#" + id + ")");
+    }
     for (var t = 0; t <= nt; t++) {
       var gv = step * t, gy = T + ph - ph * t / nt;
       add("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: t ? "gl" : "bl" });
+      if (t && t !== nt && t % 2) { continue; }
       var tx = add("text", { x: L - 6, y: gy + 3.5, class: "ax", "text-anchor": "end" }); tx.textContent = tickFmt(gv);
     }
-    var band = pw / Y.length, bw = Math.min(24, band * 0.55);
+    var band = pw / Y.length, bw = Math.min(26, band * 0.56), cols = [];
     Y.forEach(function (y, j) {
-      var cx = L + band * j + band / 2, x = cx - bw / 2, base = T + ph, segs = [];
+      var cx = L + band * j + band / 2, x = cx - bw / 2, base = T + ph, segs = [], gq = add("g", { class: "col" + (j === Y.length - 1 ? " now" : "") });
+      cols.push(gq);
       for (var ii = 0; ii < series.length; ii++) { var i = bottomFirst ? ii : series.length - 1 - ii, v = series[i].v[j] || 0; if (v > 0) segs.push([i, v]); }
       var acc = 0;
       segs.forEach(function (sg, k) {
         var h = ph * sg[1] / mx, y0 = base - ph * (acc + sg[1]) / mx, top = k === segs.length - 1;
         var hh = Math.max(0, h - (top ? 0 : 2));
-        var p = top ? add("path", { d: topPath(x, y0, bw, hh, 4), fill: col(sg[0]) }) : add("rect", { x: x, y: y0 + 2, width: bw, height: hh, fill: col(sg[0]) });
+        var p = top ? add("path", { d: topPath(x, y0, bw, hh, 5), fill: grad(col(sg[0])) }, gq) : add("rect", { x: x, y: y0 + 2, width: bw, height: hh, fill: grad(col(sg[0])) }, gq);
         if (!top) p.setAttribute("y", y0 + 2);
-        if (top && hh > 0) p.setAttribute("d", topPath(x, y0, bw, hh, 4));
+        if (top && hh > 0) p.setAttribute("d", topPath(x, y0, bw, hh, 5));
         acc += sg[1];
       });
       var hit = add("rect", { x: cx - band / 2, y: T, width: band, height: ph, fill: "transparent", class: "hit" });
@@ -247,8 +305,9 @@
           .map(function (r) { return '<div class="tr"><i style="background:' + col(r[0]) + '"></i><span>' + esc(r[1].name) + "</span><b>" + fmt(r[1].v[j], kind) + "</b></div>"; }).join("");
         tipShow(ev, '<div class="th">' + y + " · " + esc(title) + "</div>" + rows + (series.length > 1 ? '<div class="tr tt"><span>Total</span><b>' + fmt(tot[j], kind) + " " + unit + "</b></div>" : ""));
       });
-      hit.addEventListener("mouseleave", tipHide);
-      if (tot[j] > 0) { var lb = add("text", { x: cx, y: base - ph * tot[j] / mx - 5, class: "vl", "text-anchor": "middle" }); lb.textContent = fmt(tot[j], kind); }
+      hit.addEventListener("mouseenter", function () { svg.classList.add("hov"); gq.classList.add("on"); });
+      hit.addEventListener("mouseleave", function () { tipHide(); svg.classList.remove("hov"); gq.classList.remove("on"); });
+      if (tot[j] > 0) { var lb = add("text", { x: cx, y: base - ph * tot[j] / mx - 6, class: "vl" + (j === Y.length - 1 ? " last" : ""), "text-anchor": "middle" }); lb.textContent = fmt(tot[j], kind); }
       var yl = add("text", { x: cx, y: H - 6, class: "ax", "text-anchor": "middle" }); yl.textContent = "’" + String(y).slice(2);
     });
     card.appendChild(svg);
@@ -308,6 +367,27 @@
     return f;
   }
 
+  function spark(vals, colour, kind, fk) {
+    var W = 260, H = 96, P = 12, top = 16, bot = 14, mx = Math.max.apply(null, vals) || 1, n = vals.length;
+    var X = function (j) { return P + (W - 2 * P) * j / (n - 1); }, Yv = function (v) { return top + (H - top - bot) * (1 - v / mx); }, base = H - bot;
+    var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="spk" role="img" aria-label="' + vals.map(function (v, j) { return Y[j] + " " + fmt(v, fk); }).join(", ") + '">';
+    if (kind === "bar") {
+      var bw = 16, pk2 = Math.max.apply(null, vals);
+      vals.forEach(function (v, j) { var cx = X(j), y = Yv(v); o += '<path d="' + topPath(cx - bw / 2, y, bw, base - y, 3) + '" fill="' + colour + '" opacity="' + (j === n - 1 || v === pk2 ? 1 : 0.5) + '"/>'; });
+    } else {
+      var pts = vals.map(function (v, j) { return X(j) + "," + Yv(v); }).join(" ");
+      o += '<polygon points="' + X(0) + "," + base + " " + pts + " " + X(n - 1) + "," + base + '" fill="' + colour + '" opacity="0.12"/>';
+      o += '<polyline points="' + pts + '" fill="none" stroke="' + colour + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      vals.forEach(function (v, j) { o += '<circle cx="' + X(j) + '" cy="' + Yv(v) + '" r="' + (j === n - 1 ? 4 : 2.5) + '" fill="' + colour + '" stroke="#0b0b0d" stroke-width="' + (j === n - 1 ? 2 : 1) + '"/>'; });
+    }
+    vals.forEach(function (v, j) {
+      o += '<text x="' + X(j) + '" y="' + (Yv(v) - 6) + '" text-anchor="middle" class="sv' + (j === n - 1 ? " last" : "") + '">' + fmt(v, fk) + "</text>";
+      o += '<text x="' + X(j) + '" y="' + (H - 2) + '" text-anchor="middle" class="sy">’' + String(Y[j]).slice(2) + "</text>";
+    });
+    return o + "</svg>";
+  }
+  var mult = function (a) { return (a[5] / a[0]).toFixed(1) + "×"; };
+
   function overview() {
     var f = document.createDocumentFragment(), S = D.summary, g = S.grand;
     var sec = {}; D.sections.forEach(function (x) { sec[x.id] = x.total; });
@@ -315,26 +395,6 @@
     var pk = 0; g.euv.forEach(function (v, j) { if (v > g.euv[pk]) pk = j; });
     var co = function (sid, name) { var x = D.sections.filter(function (q) { return q.id === sid; })[0]; var t = x && x.tables.filter(function (q) { return q.company === name; })[0]; return t ? t.total.cap : [0, 0, 0, 0, 0, 0]; };
     var dl = sec.logic.cap, dd = sec.dram.cap, ts = co("logic", "TSMC");
-    function spark(vals, colour, kind, fk) {
-      var W = 260, H = 96, P = 12, top = 16, bot = 14, mx = Math.max.apply(null, vals) || 1, n = vals.length;
-      var X = function (j) { return P + (W - 2 * P) * j / (n - 1); }, Yv = function (v) { return top + (H - top - bot) * (1 - v / mx); }, base = H - bot;
-      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="spk" role="img" aria-label="' + vals.map(function (v, j) { return Y[j] + " " + fmt(v, fk); }).join(", ") + '">';
-      if (kind === "bar") {
-        var bw = 16, pk2 = Math.max.apply(null, vals);
-        vals.forEach(function (v, j) { var cx = X(j), y = Yv(v); o += '<path d="' + topPath(cx - bw / 2, y, bw, base - y, 3) + '" fill="' + colour + '" opacity="' + (j === n - 1 || v === pk2 ? 1 : 0.5) + '"/>'; });
-      } else {
-        var pts = vals.map(function (v, j) { return X(j) + "," + Yv(v); }).join(" ");
-        o += '<polygon points="' + X(0) + "," + base + " " + pts + " " + X(n - 1) + "," + base + '" fill="' + colour + '" opacity="0.12"/>';
-        o += '<polyline points="' + pts + '" fill="none" stroke="' + colour + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
-        vals.forEach(function (v, j) { o += '<circle cx="' + X(j) + '" cy="' + Yv(v) + '" r="' + (j === n - 1 ? 4 : 2.5) + '" fill="' + colour + '" stroke="#0b0b0d" stroke-width="' + (j === n - 1 ? 2 : 1) + '"/>'; });
-      }
-      vals.forEach(function (v, j) {
-        o += '<text x="' + X(j) + '" y="' + (Yv(v) - 6) + '" text-anchor="middle" class="sv' + (j === n - 1 ? " last" : "") + '">' + fmt(v, fk) + "</text>";
-        o += '<text x="' + X(j) + '" y="' + (H - 2) + '" text-anchor="middle" class="sy">’' + String(Y[j]).slice(2) + "</text>";
-      });
-      return o + "</svg>";
-    }
-    var mult = function (a) { return (a[5] / a[0]).toFixed(1) + "×"; };
     var hero = el("div", "hero");
     hero.innerHTML =
       '<div class="hl">Leading-edge capacity outside China roughly doubles by 2030.<span>Scanner demand follows, and immersion runs into ASML\'s ceiling.</span></div>' +
@@ -379,7 +439,7 @@
   function unitsTable(T, asmlRow, title) {
     var d = el("details", "card"); d.open = true;
     d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(title)));
-    var wrap = el("div", "scroll"), tb = el("table", "one"), th = el("thead"), h = el("tr");
+    var wrap = el("div", "scroll"), tb = el("table", "one u"), th = el("thead"), h = el("tr");
     h.appendChild(el("th", "l stick c-one", "Company / model"));
     Y.forEach(function (y, j) { h.appendChild(el("th", "n" + (j === 0 ? " g" : ""), String(y))); });
     th.appendChild(h); tb.appendChild(th);
@@ -397,12 +457,25 @@
       if (open) g.rows.forEach(function (r) { row("kid", esc(r.name), r.v); });
     });
     row("tot grand", "= Total", T.total);
-    row("asml", "ASML units (model total)", asmlRow);
     tb.appendChild(body); wrap.appendChild(tb); d.appendChild(wrap); return d;
   }
 
   function asmlView() {
     var f = document.createDocumentFragment(), U = D.asml_units;
+    var hz = el("div", "hero");
+    var SG = D.summary.grand, t5 = Y.length - 1;
+    var mix = function (T) { var acc = {}; T.groups.forEach(function (g) { g.rows.forEach(function (r) { acc[r.name] = acc[r.name] || Y.map(function () { return 0; }); r.v.forEach(function (v, j) { acc[r.name][j] += v || 0; }); }); }); return acc; };
+    hz.innerHTML = '<div class="hl">Every scanner, placed<span>Each ASML unit is assigned to a company, a fab phase and an exact model. History matches ASML\'s reported shipments; the outlook is what the fabs need.</span></div>' +
+      '<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+      [["EUV installs", fmt(sum6(SG.euv), "euv"), "units " + Y[0] + "–" + Y[t5], spark(SG.euv, "#3987e6", "bar", "euv")],
+       ["High-NA", fmt(sum6(SG.hna), "euv"), "units " + Y[0] + "–" + Y[t5] + ", within the EUV total", spark(SG.hna, "#90d2ff", "bar", "euv")],
+       ["Immersion installs", fmt(sum6(SG.arfi), "arfi"), "units " + Y[0] + "–" + Y[t5], spark(SG.arfi, "#dd8123", "bar", "arfi")]].map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") + "</div>";
+    f.appendChild(hz);
+    var gm = el("div", "charts two"), em = mix(U.euv), am = mix(U.arfi);
+    var mser = function (m, hue) { var ks = Object.keys(m).filter(function (k) { return sum6(m[k]); }); var rp = ramp(hue, Math.max(ks.length, 2)); return ks.map(function (k, i) { return { name: k, v: m[k], c: rp[i] }; }); };
+    gm.appendChild(stackChart("EUV installs by model", "units", mser(em, 255), "units", "euv", 0, true));
+    gm.appendChild(stackChart("Immersion installs by model", "units", mser(am, 55), "units", "arfi", 0, true));
+    f.appendChild(gm);
     f.appendChild(el("h2", "", "ASML units by company and tool model"));
     f.appendChild(el("div", "note", "Installs by company and exact tool model. ArFi history before the forecast has no model split."));
     f.appendChild(unitsTable(U.euv, U.asml.euv, "EUV (Low-NA and High-NA) installs"));

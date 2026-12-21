@@ -207,3 +207,32 @@ table.mt td:first-child{color:var(--tx)}
 @media (max-width:600px){.hero{padding:20px 16px}.hero .hl{font-size:22px}.hero .tiles{grid-template-columns:1fr}.hero .tile{border-right:0;padding-left:0}.hero .rec{flex-direction:column}.hero .arw{width:auto;padding:6px 0}.hero .arw i{width:1px;height:16px;background:var(--tx3)}.hero .arw i:after{display:none}}
 
 .method p.src{color:var(--tx3);font-size:12px;margin-top:-8px}
+
+/* chart polish: match hero */
+.chart{background:linear-gradient(180deg,#141418 0%,#0e0e11 100%);border:1px solid #232327;border-radius:18px;padding:18px 18px 10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.chart .ct{display:flex;align-items:baseline;gap:8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tx3)}
+.chart .ct .cn{color:var(--tx2)}
+.chart .cs{margin-left:0;text-transform:none;letter-spacing:0}
+.chart .chd{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.chart .chd b{font-size:26px;font-weight:650;letter-spacing:-.02em;color:var(--tx);font-variant-numeric:tabular-nums}
+.chart .chd span{color:var(--tx3);font-size:12px}
+.chart .lg{margin:10px 0 4px;gap:4px 14px}
+.chart .lg i{width:7px;height:7px;border-radius:50%}
+.cv .gl{stroke:#1e1e22;stroke-dasharray:2 4}
+.cv .bl{stroke:#2c2c31}
+.cv .vl{fill:var(--tx3);font-weight:500}
+.cv .vl.last{fill:var(--tx);font-weight:650}
+.cv .col{transition:opacity .15s}
+.cv.hov .col{opacity:.35}.cv.hov .col.on{opacity:1}
+.cv .hit:hover{fill:transparent}
+
+.hero.warm{background:radial-gradient(120% 140% at 0% 0%,rgba(221,129,35,.14),transparent 55%),linear-gradient(180deg,#141416,#0d0d0f)}
+.hero .shr{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-top:22px}
+.hero .shr i{display:block;min-width:2px}
+.hero .shl{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:12px;font-size:11.5px;color:var(--tx2)}
+.hero .shl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+.hero .shl b{color:var(--tx);font-weight:600}
+table.one.u{width:100%}
+.card{background:linear-gradient(180deg,#131316,#0e0e11);border-color:#232327;border-radius:18px}
+.charts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:700px){.charts.two{grid-template-columns:1fr}}
