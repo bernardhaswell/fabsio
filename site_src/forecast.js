@@ -315,19 +315,23 @@
     var pk = 0; g.euv.forEach(function (v, j) { if (v > g.euv[pk]) pk = j; });
     var co = function (sid, name) { var x = D.sections.filter(function (q) { return q.id === sid; })[0]; var t = x && x.tables.filter(function (q) { return q.company === name; })[0]; return t ? t.total.cap : [0, 0, 0, 0, 0, 0]; };
     var dl = sec.logic.cap, dd = sec.dram.cap, ts = co("logic", "TSMC");
-    function spark(vals, colour, kind) {
-      var W = 220, H = 64, P = 4, mx = Math.max.apply(null, vals) * 1.05 || 1, n = vals.length;
-      var X = function (j) { return P + (W - 2 * P) * j / (n - 1); }, Yv = function (v) { return H - P - (H - 2 * P) * v / mx; };
-      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="spk" aria-hidden="true">';
+    function spark(vals, colour, kind, fk) {
+      var W = 260, H = 96, P = 12, top = 16, bot = 14, mx = Math.max.apply(null, vals) || 1, n = vals.length;
+      var X = function (j) { return P + (W - 2 * P) * j / (n - 1); }, Yv = function (v) { return top + (H - top - bot) * (1 - v / mx); }, base = H - bot;
+      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="spk" role="img" aria-label="' + vals.map(function (v, j) { return Y[j] + " " + fmt(v, fk); }).join(", ") + '">';
       if (kind === "bar") {
-        var bw = 14;
-        vals.forEach(function (v, j) { var x = P + (W - 2 * P - bw) * j / (n - 1), y = Yv(v); o += '<path d="' + topPath(x, y, bw, H - P - y, 3) + '" fill="' + colour + '" opacity="' + (j === n - 1 || v === Math.max.apply(null, vals) ? 1 : 0.45) + '"/>'; });
+        var bw = 16, pk2 = Math.max.apply(null, vals);
+        vals.forEach(function (v, j) { var cx = X(j), y = Yv(v); o += '<path d="' + topPath(cx - bw / 2, y, bw, base - y, 3) + '" fill="' + colour + '" opacity="' + (j === n - 1 || v === pk2 ? 1 : 0.5) + '"/>'; });
       } else {
         var pts = vals.map(function (v, j) { return X(j) + "," + Yv(v); }).join(" ");
-        o += '<polygon points="' + X(0) + "," + (H - P) + " " + pts + " " + X(n - 1) + "," + (H - P) + '" fill="' + colour + '" opacity="0.12"/>';
+        o += '<polygon points="' + X(0) + "," + base + " " + pts + " " + X(n - 1) + "," + base + '" fill="' + colour + '" opacity="0.12"/>';
         o += '<polyline points="' + pts + '" fill="none" stroke="' + colour + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
-        o += '<circle cx="' + X(n - 1) + '" cy="' + Yv(vals[n - 1]) + '" r="4" fill="' + colour + '" stroke="#0b0b0d" stroke-width="2"/>';
+        vals.forEach(function (v, j) { o += '<circle cx="' + X(j) + '" cy="' + Yv(v) + '" r="' + (j === n - 1 ? 4 : 2.5) + '" fill="' + colour + '" stroke="#0b0b0d" stroke-width="' + (j === n - 1 ? 2 : 1) + '"/>'; });
       }
+      vals.forEach(function (v, j) {
+        o += '<text x="' + X(j) + '" y="' + (Yv(v) - 6) + '" text-anchor="middle" class="sv' + (j === n - 1 ? " last" : "") + '">' + fmt(v, fk) + "</text>";
+        o += '<text x="' + X(j) + '" y="' + (H - 2) + '" text-anchor="middle" class="sy">’' + String(Y[j]).slice(2) + "</text>";
+      });
       return o + "</svg>";
     }
     var mult = function (a) { return (a[5] / a[0]).toFixed(1) + "×"; };
@@ -335,10 +339,10 @@
     hero.innerHTML =
       '<div class="hl">Leading-edge capacity outside China roughly doubles by 2030.<span>Scanner demand follows, and immersion runs into ASML\'s ceiling.</span></div>' +
       '<div class="tiles">' +
-      [["Logic capacity", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwpm, end-2025 to end-2030 · " + mult(dl) + " · TSMC " + n0(ts[5]), spark(dl, "#2a71e5")],
-       ["DRAM capacity", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwpm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6")],
-       ["EUV installs", u(g.euv[0]) + "<em>→</em>" + u(g.euv[pk]), "units a year, peak in " + Y[pk] + " · High-NA " + u(g.hna[5]) + " in 2030", spark(g.euv, "#2a71e5", "bar")],
-       ["Immersion installs", u(g.arfi[0]) + "<em>→</em>" + u(g.arfi[5]), "units a year · held to ASML supply from 2027", spark(g.arfi, "#dd8123", "bar")]]
+      [["Logic capacity", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwpm, end-2025 to end-2030 · " + mult(dl) + " · TSMC " + n0(ts[5]), spark(dl, "#2a71e5", "line", "cap")],
+       ["DRAM capacity", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwpm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6", "line", "cap")],
+       ["EUV installs", u(g.euv[0]) + "<em>→</em>" + u(g.euv[pk]), "units a year, peak in " + Y[pk] + " · High-NA " + u(g.hna[5]) + " in 2030", spark(g.euv, "#2a71e5", "bar", "euv")],
+       ["Immersion installs", u(g.arfi[0]) + "<em>→</em>" + u(g.arfi[5]), "units a year · held to ASML supply from 2027", spark(g.arfi, "#dd8123", "bar", "arfi")]]
         .map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") +
       "</div>" +
       '<div class="rec"><div class="node"><b>Fab capacity</b><span>every phase, every quarter</span></div><div class="arw"><i></i><span>implies</span></div>' +
@@ -502,12 +506,12 @@
       '<p>Two points matter for the forecast. First, a fab\'s scanner count depends on which generation it installs, so every tool is assigned its exact model by install date and sized at that model\'s speed. Second, rated throughput assumes a fixed dose, and in High-NA\'s case the EXE:5400E figure includes a 95% transmissive carbon-nanotube pellicle; real layer mixes run below rated speed, which the effective passes a day capture. Beyond 2032 ASML plans a high-productivity Low-NA platform (NXE:4600) at 400 WpH or more.</p></section>';
     // Immersion (ArFi) roadmap and China export limits (public: ASML product pages and earnings calls; Dutch/US export rules)
     var IM = [
-      { m: "NXT:2000i", y: 2018, w: 275, st: "Installed base", cn: "Not for China" },
-      { m: "NXT:2050i", y: 2020, w: 295, st: "Installed base", cn: "Not for China" },
-      { m: "NXT:2100i", y: 2022, w: 295, st: "Shipping", cn: "Not for China" },
-      { m: "NXT:2150i", y: 2026, w: 310, st: "Shipping (speed estimated)", cn: "Not for China" },
-      { m: "Next NXT", y: 2027, w: 330, st: "From 2027", cn: "Not for China" }];
-    var IMC = [{ m: "NXT:1980Di", w: 275, cn: "Licence required" }, { m: "NXT:1970i", w: 250, cn: "Licence required" }];
+      { m: "NXT:2000i", y: 2018, w: 275, mmo: "2.5 (on-product)", st: "Installed base", cn: "Banned (overlay ≤ 1.5 nm)" },
+      { m: "NXT:2050i", y: 2020, w: 295, mmo: "–", st: "Installed base", cn: "Banned (overlay ≤ 1.5 nm)" },
+      { m: "NXT:2100i", y: 2022, w: 295, mmo: "1.3", st: "Shipping", cn: "Banned (overlay ≤ 1.5 nm)" },
+      { m: "NXT:2150i", y: 2026, w: 310, mmo: "–", st: "Shipping (speed estimated)", cn: "Banned (overlay ≤ 1.5 nm)" },
+      { m: "Next NXT", y: 2027, w: 330, mmo: "–", st: "From 2027", cn: "Banned (overlay ≤ 1.5 nm)" }];
+    var IMC = [{ m: "NXT:1980Di", w: 275, mmo: "2.5 (single-machine 1.6)", cn: "Licence (1.5 to 2.4 nm band)" }, { m: "NXT:1970i", w: 250, mmo: "–", cn: "Licence (1.5 to 2.4 nm band)" }];
     function imChart() {
       var W = 760, H = 260, L = 44, R = 150, T = 18, B = 28, pw = W - L - R, ph = H - T - B, y0 = 2018, y1 = 2030, w0 = 200, w1 = 350;
       var X = function (y) { return L + pw * (y - y0) / (y1 - y0); }, Yv = function (w) { return T + ph - ph * (w - w0) / (w1 - w0); };
@@ -529,10 +533,12 @@
     }
     h += '<section><h2><span>' + (++sn) + '</span>Immersion scanners and China</h2><p>Immersion (ArF at 193 nm, NA 1.35) still prints most patterned layers on a leading-edge wafer, including the multi-patterned ones EUV does not take. Its throughput has climbed more slowly than EUV\'s, and ASML says its immersion tools move to about 330 wafers an hour from 2027.</p>' +
       '<div class="chart" style="margin:6px 0 14px"><div class="ct">Immersion throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#dd8123"></i>Flagship immersion, outside China</span><span><i style="background:transparent;border-top:1.5px dashed #a1a1a6;height:0;border-radius:0;width:12px;vertical-align:3px"></i>China ceiling</span></div>' + imChart() + "</div>" +
-      '<table class="mt"><thead><tr><th>Model</th><th>Throughput</th><th>Status</th><th>China</th></tr></thead><tbody>' +
-      IM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") +
-      IMC.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>Older platform</td><td>" + r.cn + "</td></tr>"; }).join("") + "</tbody></table>" +
-      '<p><b>Export rules.</b> Under Dutch and US export controls, ASML cannot ship EUV or the NXT:2000i and later immersion tools to China, and its older NXT:1980i and 1970i need a licence. From mid-2025 the tracker assigns China\'s new immersion tools to the export-controlled NXT:1980Di at 275 wafers an hour, with a small NXT:1970i tail at 250.</p>' +
+      '<table class="mt"><thead><tr><th>Model</th><th>Throughput</th><th>MMO (nm)</th><th>Status</th><th>China</th></tr></thead><tbody>' +
+      IM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") +
+      IMC.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.mmo + "</td><td>Older platform</td><td>" + r.cn + "</td></tr>"; }).join("") + "</tbody></table>" +
+      '<p class="src">MMO is matched-machine overlay, from ASML product pages where published; a dash means ASML does not publish the figure. Export bands use the rules\' single-machine (dedicated chuck) overlay.</p>' +
+      '<p><b>Overlay is the control line.</b> Export rules for immersion are written in overlay, not resolution, because overlay decides whether a tool can do multi-patterning at advanced nodes. Dutch rules from 2023 ban tools with single-machine overlay of 1.5 nm or better, which covers the NXT:2000i and every later model. US rules from October 2023 add a licence band from 1.5 to 2.4 nm, which catches the NXT:1980i and 1970i. Only older tools above 2.4 nm, such as the NXT:1965Ci, ship freely. From mid-2025 the tracker assigns China\'s new immersion tools to the licensed NXT:1980Di at 275 wafers an hour, with a small NXT:1970i tail at 250.</p>' +
+      '<p><b>Why overlay locks in ASML.</b> Successive layers of a chip are often exposed on different scanners, and matched-machine overlay is the error between them. At N3 and N2 the whole overlay budget for a critical layer pair is only a few nanometres, and the immersion layers that sit beside EUV layers must land on the EUV tool\'s grid. ASML matches its immersion fleet to its own EUV fleet, sharing grid calibration and metrology, so a fab that runs ASML EUV buys ASML immersion for those layers. The EUV monopoly therefore extends into immersion: the tracker gives EUV fabs no Nikon immersion share, and Nikon\'s share sits only in fabs without EUV.</p>' +
       '<p>That ceiling compounds. Without EUV, Chinese 7 nm and 5 nm-class flows rely on self-aligned double and quadruple patterning, so each wafer needs several times the immersion passes of an EUV flow, and each pass runs on a slower tool. China therefore needs far more immersion scanners per wafer than fabs elsewhere, which is why it takes a large share of ASML\'s immersion output and why each China tool is sized at its own model\'s speed.</p></section>';
     if (M) {
       var pd = M.cap * 1000 * M.euv / M.days, eff = M.wppd_lna * M.avail_lna, t = pd / eff;

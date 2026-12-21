@@ -129,7 +129,7 @@ def load_phases(path):
         s = r.get("series", "")
         if s.startswith("arfi"):
             k = "arfi"
-        elif s == "capacity_kwpm":
+        elif s == "capacity_kwspm":
             k = "cap"
         elif s == "euv_lna":
             k = "lna"
