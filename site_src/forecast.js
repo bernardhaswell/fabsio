@@ -171,8 +171,8 @@
 
   // ---------- charts (inline SVG, dark palette in fixed slot order) ----------
   var PAL = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
-  var CO = { "TSMC": "#338ced", "Samsung": "#9887ef", "Samsung Foundry": "#e24d8b", "Intel": "#00a888", "SK Hynix": "#d28e05",
-    "Micron": "#0aac23", "Other": "#4a4a50" };
+  // two families, validated on the dark panel: cool for companies outside China, warm for China, grey for the rest
+  var CO = {"TSMC": "#2a71e5", "Samsung": "#2dadc3", "SK Hynix": "#6d52bc", "Micron": "#24b6a1", "Intel": "#228f61", "Samsung Foundry": "#b57dd6", "CXMT": "#d64a33", "YMTC": "#be9a11", "China DRAM": "#bd3748", "China Logic": "#dd8123", "China Misc": "#ab4261", "Other": "#4a4a50"};
   // China entities share one red tonal family so they read as a block
   var CN = ["CXMT", "YMTC", "China DRAM", "China Logic", "China Misc"];
   function oklch(L, C, h) {
@@ -187,7 +187,6 @@
     if (n === 1) return [oklch(0.7, 0.15, h)];
     var out = []; for (var i = 0; i < n; i++) { var t = i / (n - 1); out.push(oklch(0.93 - 0.46 * t, 0.04 + 0.13 * Math.sin(Math.PI * (0.15 + 0.7 * t)), h)); } return out;
   }
-  CN.forEach(function (n, i) { var t = i / (CN.length - 1); CO[n] = oklch(0.86 - 0.38 * t, 0.10 + 0.06 * Math.sin(Math.PI * t * 0.8), 25); });
   var tip;
   function tipShow(ev, html) {
     if (!tip) { tip = el("div", "ctip"); document.body.appendChild(tip); }
@@ -280,7 +279,9 @@
     f.appendChild(el("div", "note", "Units a year, on an ASML revenue-recognition basis."));
     var g1 = el("div", "charts");
     g1.appendChild(stackChart("EUV installs", "units", [{ name: "High-NA", v: S.grand.hna, c: "#90d2ff" }, { name: "Low-NA", v: S.grand.lna, c: "#3987e6" }], "units", "euv"));
-    var byCo = foldTop(U.euv.groups.map(function (g) { return { name: g.name, v: g.sub }; }), 6);
+    var EORD = ["TSMC", "Samsung", "Intel", "SK Hynix", "Samsung Foundry", "Micron"], eacc = {};
+    U.euv.groups.forEach(function (g) { var k = EORD.indexOf(g.name) >= 0 ? g.name : "Other"; eacc[k] = eacc[k] || Y.map(function () { return 0; }); g.sub.forEach(function (v, j) { eacc[k][j] += v || 0; }); });
+    var byCo = EORD.concat(["Other"]).filter(function (k) { return eacc[k]; }).map(function (k) { return { name: k, v: eacc[k] }; });
     g1.appendChild(stackChart("EUV installs by company", "units", coCol(byCo), "units", "euv", 0, true));
     var AGRP = { "Samsung Foundry": "Samsung", "China other DRAM": "China DRAM", "JHICC": "China DRAM", "SwaySure": "China DRAM",
       "SMIC": "China Logic", "Huawei": "China Logic", "PXW": "China Logic", "Hua Hong (HLMC)": "China Logic" };
