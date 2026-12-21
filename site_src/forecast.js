@@ -313,19 +313,39 @@
     var sec = {}; D.sections.forEach(function (x) { sec[x.id] = x.total; });
     var n0 = function (v) { return fmt(v, "cap"); }, u = function (v) { return fmt(v, "euv"); };
     var pk = 0; g.euv.forEach(function (v, j) { if (v > g.euv[pk]) pk = j; });
-    var sm = el("div", "summary");
     var co = function (sid, name) { var x = D.sections.filter(function (q) { return q.id === sid; })[0]; var t = x && x.tables.filter(function (q) { return q.company === name; })[0]; return t ? t.total.cap : [0, 0, 0, 0, 0, 0]; };
-    var cagr = function (a) { return a[0] > 0 ? Math.round((Math.pow(a[5] / a[0], 1 / 5) - 1) * 100) + "%" : "–"; };
-    var ts = co("logic", "TSMC"), dl = sec.logic.cap, dd = sec.dram.cap;
-    sm.innerHTML =
-      '<p class="lead">Leading-edge logic capacity outside China more than doubles, from <b>' + n0(dl[0]) + '</b> to <b>' + n0(dl[5]) +
-      '</b> kwspm between end-2025 and end-2030 (' + cagr(dl) + ' a year), with TSMC going from ' + n0(ts[0]) + ' to ' + n0(ts[5]) +
-      '. Advanced DRAM capacity grows from <b>' + n0(dd[0]) + '</b> to <b>' + n0(dd[5]) + '</b> kwspm (' + cagr(dd) + ' a year).</p>' +
-      '<p>EUV installs climb from <b>' + u(g.euv[0]) + '</b> in 2025 to <b>' + u(g.euv[3]) + '</b> in 2028 and peak at <b>' + u(g.euv[pk]) + '</b> in ' + Y[pk] +
-      ', with High-NA reaching ' + u(g.hna[5]) + ' tools in 2030. Immersion is limited by ASML supply: ' + u(g.arfi[2]) + ' in 2027, ' + u(g.arfi[3]) +
-      ' in 2028 and ' + u(g.arfi[5]) + ' by 2030, with China taking a large share.</p>' +
-      '<div class="why"><div class="lbl">Why scanners</div><p>Capacity is the forecast; scanners are the evidence. Every leading-edge wafer returns to lithography on each critical layer, and ASML, the sole supplier of EUV, reports its shipments every quarter. A fab\'s capacity fixes the scanners it needs, so the two must reconcile: ASML\'s units test the capacity record, and its build limits bound the outlook.</p></div>';
-    f.appendChild(sm);
+    var dl = sec.logic.cap, dd = sec.dram.cap, ts = co("logic", "TSMC");
+    function spark(vals, colour, kind) {
+      var W = 220, H = 64, P = 4, mx = Math.max.apply(null, vals) * 1.05 || 1, n = vals.length;
+      var X = function (j) { return P + (W - 2 * P) * j / (n - 1); }, Yv = function (v) { return H - P - (H - 2 * P) * v / mx; };
+      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="spk" aria-hidden="true">';
+      if (kind === "bar") {
+        var bw = 14;
+        vals.forEach(function (v, j) { var x = P + (W - 2 * P - bw) * j / (n - 1), y = Yv(v); o += '<path d="' + topPath(x, y, bw, H - P - y, 3) + '" fill="' + colour + '" opacity="' + (j === n - 1 || v === Math.max.apply(null, vals) ? 1 : 0.45) + '"/>'; });
+      } else {
+        var pts = vals.map(function (v, j) { return X(j) + "," + Yv(v); }).join(" ");
+        o += '<polygon points="' + X(0) + "," + (H - P) + " " + pts + " " + X(n - 1) + "," + (H - P) + '" fill="' + colour + '" opacity="0.12"/>';
+        o += '<polyline points="' + pts + '" fill="none" stroke="' + colour + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+        o += '<circle cx="' + X(n - 1) + '" cy="' + Yv(vals[n - 1]) + '" r="4" fill="' + colour + '" stroke="#0b0b0d" stroke-width="2"/>';
+      }
+      return o + "</svg>";
+    }
+    var mult = function (a) { return (a[5] / a[0]).toFixed(1) + "×"; };
+    var hero = el("div", "hero");
+    hero.innerHTML =
+      '<div class="hl">Leading-edge capacity outside China roughly doubles by 2030.<span>Scanner demand follows, and immersion runs into ASML\'s ceiling.</span></div>' +
+      '<div class="tiles">' +
+      [["Logic capacity", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwspm, end-2025 to end-2030 · " + mult(dl) + " · TSMC " + n0(ts[5]), spark(dl, "#2a71e5")],
+       ["DRAM capacity", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwspm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6")],
+       ["EUV installs", u(g.euv[0]) + "<em>→</em>" + u(g.euv[pk]), "units a year, peak in " + Y[pk] + " · High-NA " + u(g.hna[5]) + " in 2030", spark(g.euv, "#2a71e5", "bar")],
+       ["Immersion installs", u(g.arfi[0]) + "<em>→</em>" + u(g.arfi[5]), "units a year · held to ASML supply from 2027", spark(g.arfi, "#dd8123", "bar")]]
+        .map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") +
+      "</div>" +
+      '<div class="rec"><div class="node"><b>Fab capacity</b><span>every phase, every quarter</span></div><div class="arw"><i></i><span>implies</span></div>' +
+      '<div class="node"><b>Scanners needed</b><span>by model, from the process flow</span></div><div class="arw eq2"><i></i><span>must equal</span></div>' +
+      '<div class="node hi"><b>ASML units shipped</b><span>reported every quarter</span></div></div>' +
+      '<div class="cap">ASML is the sole EUV supplier and reports its shipments quarterly. Because a fab\'s capacity fixes the scanners it needs, those counts test the capacity record, and ASML\'s build limits bound the outlook.</div>';
+    f.appendChild(hero);
     f.appendChild(chartsBlock());
     f.appendChild(el("h2", "", "By segment"));
     f.appendChild(el("div", "note", "Capacity by segment. Tool installs add up across segments and the untracked buckets to ASML's units."));
