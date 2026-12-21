@@ -236,3 +236,6 @@ table.one.u{width:100%}
 .card{background:linear-gradient(180deg,#131316,#0e0e11);border-color:#232327;border-radius:18px}
 .charts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:700px){.charts.two{grid-template-columns:1fr}}
+.method .disc{font-size:12.5px;color:var(--tx3);border-left:2px solid #2c2c31;padding:2px 0 2px 12px;margin:0 0 18px}
+.method .disc a,.method.legal a{color:#6aa7ff;text-decoration:none}
+.foot{max-width:880px;margin:36px auto 24px;color:var(--tx3);font-size:11.5px;line-height:1.5;text-align:center}.foot a{color:var(--tx2)}

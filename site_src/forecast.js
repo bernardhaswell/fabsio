@@ -15,7 +15,8 @@
     { id: "cn-logic", n: "China logic" },
     { id: "cn-dram", n: "China DRAM" },
     { id: "asml", n: "ASML units" },
-    { id: "method", n: "Method" }
+    { id: "method", n: "Method" },
+    { id: "disclaimer", n: "Disclaimer" }
   ];
   var narrow = window.matchMedia("(max-width: 800px)").matches;
   var st = { tab: (location.hash || "#overview").slice(1), sel: narrow ? { cap: 1 } : { cap: 1, euv: 1 }, rows: false, q: "", open: {} };
@@ -477,7 +478,7 @@
     gm.appendChild(stackChart("Immersion installs by model", "units", mser(am, 55), "units", "arfi", 0, true));
     f.appendChild(gm);
     f.appendChild(el("h2", "", "ASML units by company and tool model"));
-    f.appendChild(el("div", "note", "Installs by company and exact tool model. ArFi history before the forecast has no model split."));
+    f.appendChild(el("div", "note", "Installs by company and exact tool model. ArFi history before the outlook has no model split."));
     f.appendChild(unitsTable(U.euv, U.asml.euv, "EUV (Low-NA and High-NA) installs"));
     f.appendChild(unitsTable(U.arfi, U.asml.arfi, "ArFi (immersion) installs"));
     return f;
@@ -513,10 +514,10 @@
     var phot = function (dose, px, lam) { return dose * 1e-3 / 1e14 * px * px / ((hc / lam) * J); };
     var n30 = phot(30, 5, 13.5), n60 = phot(60, 5, 13.5), nArF = phot(30, 5, 193);
     var a = el("article", "method");
-    var h = '<header><div class="kick">Method</div><h1>From cleanroom to scanner</h1><p class="ab">The tracker forecasts wafer capacity first, phase by phase, then derives the lithography tools each phase needs from first principles. ' +
+    var h = '<header><div class="kick">Method</div><p class="disc">An independent outlook built from public information. Not an official forecast, not company guidance and not investment advice. <a href="#disclaimer">Read the disclaimer</a>.</p><h1>From cleanroom to scanner</h1><p class="ab">The tracker estimates wafer capacity first, phase by phase, then derives the lithography tools each phase needs from first principles. ' +
       'This page sets out how capacity is sized, how the process flow turns it into tool demand, the physics behind those tool counts, and one worked example: a TSMC N2 phase.</p></header>';
     h += '<div class="flow">' + ["Cleanroom", "Node capacity", "Process flow", "Exposures per wafer", "Scanner passes a day", "Tools by model", "Install quarter", "ASML units"].map(function (s, i) { return "<span>" + s + "</span>" + (i < 7 ? '<b>→</b>' : ""); }).join("") + "</div>";
-    h += '<section><h2><span>' + (++sn) + '</span>Why scanners anchor the forecast</h2><p>The tracker is a capacity forecast for leading-edge logic and DRAM. Capacity is hard to observe directly: companies announce fabs, not wafer starts, and plans move. Lithography is the one step every advanced wafer repeats on every critical layer, and EUV scanners come from a single supplier that reports shipments each quarter. Because each phase\'s capacity implies a definite fleet of scanners, the two can be reconciled: our modelled fleet must equal what ASML actually shipped. That turns a public, audited unit count into a test of the capacity model, and ASML\'s production limits into a ceiling on how fast new capacity can arrive.</p></section>';
+    h += '<section><h2><span>' + (++sn) + '</span>Why scanners anchor the outlook</h2><p>The tracker is a capacity outlook for leading-edge logic and DRAM. Capacity is hard to observe directly: companies announce fabs, not wafer starts, and plans move. Lithography is the one step every advanced wafer repeats on every critical layer, and EUV scanners come from a single supplier that reports shipments each quarter. Because each phase\'s capacity implies a definite fleet of scanners, the two can be reconciled: our modelled fleet must equal what ASML actually shipped. That turns a public, audited unit count into a test of the capacity model, and ASML\'s production limits into a ceiling on how fast new capacity can arrive.</p></section>';
     h += '<section><h2><span>' + (++sn) + '</span>Capacity starts with the cleanroom</h2><p>A fab phase is first a building. Its cleanroom area is fixed when it is built, but how many wafers it can start depends on the node it runs. Each node\'s process flow sets how many tools of each type every thousand wafer starts need, and every tool takes floor space, so</p>' +
       eq(v("C") + "<sub>node</sub> = " + fr(v("A") + "<sub>cleanroom</sub>", "Σ<sub>" + v("k") + "</sub> " + v("n") + "<sub>" + v("k") + "</sub> · " + v("f") + "<sub>" + v("k") + "</sub>")) +
       '<p>where ' + v("n") + '<sub>' + v("k") + '</sub> is the count of tool type ' + v("k") + ' per kwpm and ' + v("f") + '<sub>' + v("k") + '</sub> its footprint. Newer nodes have longer flows, with more deposition, etch and lithography steps per wafer, so the same building holds less capacity at each shrink. A phase announced at a given size is therefore sized for its node: a cleanroom converted from an older node to a newer one loses wafer starts, even with no change in floor space.</p>' +
@@ -576,7 +577,7 @@
       '<div class="chart" style="margin:6px 0 14px"><div class="ct">Rated throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#2a71e5"></i>Low-NA (NXE), at 30 mJ/cm²</span><span><i style="background:#dd8123"></i>High-NA (EXE), at 50 mJ/cm²</span></div>' + roadmapChart() + "</div>" +
       '<table class="mt"><thead><tr><th>Model</th><th>NA</th><th>Resolution</th><th>Throughput</th><th>MMO</th><th>Status</th></tr></thead><tbody>' +
       RM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + (r.p === "NXE" ? "0.33" : "0.55") + "</td><td>" + (r.p === "NXE" ? "13 nm" : "8 nm") + "</td><td>" + r.w + " WpH @ " + r.d + " mJ/cm²</td><td>" + r.mmo + " nm</td><td>" + r.st + "</td></tr>"; }).join("") + "</tbody></table>" +
-      '<p>Two points matter for the forecast. First, a fab\'s scanner count depends on which generation it installs, so every tool is assigned its exact model by install date and sized at that model\'s speed. Second, rated throughput assumes a fixed dose, and in High-NA\'s case the EXE:5400E figure includes a 95% transmissive carbon-nanotube pellicle; real layer mixes run below rated speed, which the effective passes a day capture. Beyond 2032 ASML plans a high-productivity Low-NA platform (NXE:4600) at 400 WpH or more.</p></section>';
+      '<p>Two points matter for the outlook. First, a fab\'s scanner count depends on which generation it installs, so every tool is assigned its exact model by install date and sized at that model\'s speed. Second, rated throughput assumes a fixed dose, and in High-NA\'s case the EXE:5400E figure includes a 95% transmissive carbon-nanotube pellicle; real layer mixes run below rated speed, which the effective passes a day capture. Beyond 2032 ASML plans a high-productivity Low-NA platform (NXE:4600) at 400 WpH or more.</p></section>';
     // Immersion (ArFi) roadmap and China export limits (public: ASML product pages and earnings calls; Dutch/US export rules)
     var IM = [
       { m: "NXT:2000i", y: 2018, w: 275, mmo: "2.5 (on-product)", st: "Installed base", cn: "Banned (overlay ≤ 1.5 nm)" },
@@ -627,7 +628,7 @@
         '<table class="mt"><thead><tr><th>Model</th><th>WPH</th><th>Effective passes a day</th><th>Before rounding</th><th>Tools installed</th></tr></thead><tbody>' + rows + "</tbody></table>" +
         '<p>The same phase also runs ' + M.arfi_best + ' critical and ' + M.arfi_std + ' less critical immersion exposures. Each tool type is rounded up to whole scanners on its own:</p>' +
         eq(v("T") + "<sub>ArFi</sub> = ⌈" + r1(ta, 1) + "⌉ + ⌈" + r1(ts, 1) + "⌉ = " + Math.ceil(ta) + " + " + Math.ceil(ts) + " = " + (Math.ceil(ta) + Math.ceil(ts))) +
-        '<p>so <b>' + (Math.ceil(ta) + Math.ceil(ts)) + '</b> immersion scanners sit alongside the EUV fleet. Fractions never appear in the forecast: a phase that needs 8.1 tools gets 9.</p></section>';
+        '<p>so <b>' + (Math.ceil(ta) + Math.ceil(ts)) + '</b> immersion scanners sit alongside the EUV fleet. Fractions never appear in the outlook: a phase that needs 8.1 tools gets 9.</p></section>';
     }
     h += '<section><h2><span>' + (++sn) + '</span>The moving parts</h2><p>A tool count is the product of many inputs, and each is tracked separately so that any number can be traced to its source:</p><div class="parts">' +
       [["Cleanroom", "area per phase, fixed when built"], ["Node", "sets tools per kwpm and so capacity per area"], ["Process flow", "exposures by type, multi-patterning in full"],
@@ -646,14 +647,27 @@
   }
 
   // ---------- chrome
+
+  function disclaimerView() {
+    var f = document.createDocumentFragment(), a = el("article", "method legal");
+    a.innerHTML = '<header><div class="kick">Disclaimer</div><h1>What this tracker is, and is not</h1><p class="ab">ProcessWindow Agentic Fab Tracker is independent research and journalism about the semiconductor industry. It assembles public information into an outlook so readers can understand where fab capacity and lithography demand may be heading.</p></header>' +
+      '<section><h2><span>1</span>An outlook, not a forecast</h2><p>The figures on this site are an outlook: our own estimates, derived from public sources and stated assumptions. They are not official forecasts, and they are not guidance, estimates or confirmations from any company named here, including ASML, its customers or their suppliers. Where a company has reported a figure, we say so; everything else is our interpretation and may differ materially from what happens.</p></section>' +
+      '<section><h2><span>2</span>Not investment advice</h2><p>Nothing on this site is investment, financial, legal, tax or other professional advice, and nothing is an offer, solicitation or recommendation to buy, sell or hold any security or other financial instrument. The site does not take into account anyone\'s objectives, financial situation or needs. Do not rely on it to make investment decisions; consult a qualified, regulated adviser instead.</p></section>' +
+      '<section><h2><span>3</span>Sources and methods</h2><p>We use company reports and presentations, regulatory filings, trade and technical publications, conference papers, credible press reports and our own first-principles calculations, described on the <a href="#method">Method</a> page. We do not use, seek or publish material non-public information. Public sources can be incomplete, out of date or wrong, and our methods involve judgement and simplification.</p></section>' +
+      '<section><h2><span>4</span>Accuracy and change</h2><p>We work to keep the outlook accurate but give no warranty, express or implied, as to its accuracy, completeness, timeliness or fitness for any purpose. Figures are revised as new information appears, often without notice. Historical figures may also be restated.</p></section>' +
+      '<section><h2><span>5</span>Independence</h2><p>The tracker is not affiliated with, sponsored by or endorsed by any company it covers. Company and product names are trademarks of their owners and are used only to identify them.</p></section>' +
+      '<section><h2><span>6</span>Liability</h2><p>To the fullest extent permitted by law, we accept no liability for any loss or damage arising from use of, or reliance on, this site or its contents. Use of the site is at your own risk.</p></section>' +
+      '<section><h2><span>7</span>Corrections</h2><p>If you believe something here is wrong, we welcome corrections with a public source, and will review and update the outlook where warranted.</p></section>';
+    f.appendChild(a); return f;
+  }
   function render(keep) {
     var y = window.scrollY, m = document.getElementById("main"), openCards = {};
     m.querySelectorAll("details.card").forEach(function (d, i) { openCards[i] = d.open; });
     m.innerHTML = "";
-    var v = st.tab === "overview" ? overview() : st.tab === "asml" ? asmlView() : st.tab === "method" ? methodView() : section(st.tab);
+    var v = st.tab === "overview" ? overview() : st.tab === "asml" ? asmlView() : st.tab === "method" ? methodView() : st.tab === "disclaimer" ? disclaimerView() : section(st.tab);
     m.appendChild(v);
     if (keep) { m.querySelectorAll("details.card").forEach(function (d, i) { if (openCards[i] != null) d.open = openCards[i]; }); window.scrollTo(0, y); }
-    document.getElementById("metrics").style.visibility = (st.tab === "asml" || st.tab === "method") ? "hidden" : "visible";
+    document.getElementById("metrics").style.visibility = (st.tab === "asml" || st.tab === "method" || st.tab === "disclaimer") ? "hidden" : "visible";
   }
   function seg(id, items, key, role) {
     var n = document.getElementById(id); n.innerHTML = "";
