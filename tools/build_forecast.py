@@ -321,6 +321,8 @@ def build(exports, reg_dir):
     return {
         "method": build_method(),
         "asml_units": asml_units,
+        "history": build_history(exports),
+        "changes": build_changes(reg_dir),
         "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "years": YEARS, "sections": sections, "summary": summary,
     }
@@ -434,6 +436,34 @@ def build_asml(exports, phases, buckets, annual):
                      "arfi": annual.get("ArFi", [0] * 6)}}
 
 
+def build_history(exports):
+    """Annual EUV (Low-NA, High-NA) and immersion installs from 2019 to the last shown year."""
+    rows = {}
+    for r in read_csv(os.path.join(exports, "v3_annual.csv")):
+        if r["basis"] == "total installs":
+            rows[r["tool"]] = r
+    years = [y for y in range(2019, YEARS[-1] + 1)]
+    get = lambda t: [round(float(rows[t].get(str(y)) or 0), 1) if t in rows else 0 for y in years]
+    return {"years": years, "lna": get("EUV Low-NA"), "hna": get("EUV High-NA"), "arfi": get("ArFi"),
+            "reported_to": "3Q26"}
+
+
+def build_changes(registry):
+    """Public change log (curated) plus counts from the registry change log."""
+    log = read_csv(os.path.join(ROOT, "data", "site", "changelog.csv")) if os.path.exists(os.path.join(ROOT, "data", "site", "changelog.csv")) else []
+    ups = read_csv(os.path.join(registry, "updates_applied.csv"))
+    from urllib.parse import urlparse
+    dom = {}
+    for r in ups:
+        u = (r.get("source_url") or "").strip()
+        if u.startswith("http"):
+            d = urlparse(u).netloc.replace("www.", "")
+            dom[d] = dom.get(d, 0) + 1
+    top = sorted(dom.items(), key=lambda kv: -kv[1])[:12]
+    return {"log": log, "stats": {"changes": len(ups), "phases": len({r["phase_id"] for r in ups}),
+            "with_url": sum(dom.values()), "domains": len(dom), "top": top}}
+
+
 def render(data, out):
     def rd(n):
         with open(os.path.join(SRC, n), encoding="utf-8") as f:
@@ -441,6 +471,8 @@ def render(data, out):
     html = rd("forecast.html")
     html = html.replace("/*__CSS__*/", rd("forecast.css"))
     html = html.replace("/*__JS__*/", rd("forecast.js"))
+    wm = os.path.join(SRC, "worldmap.json")
+    html = html.replace("/*__MAP__*/", ("window.WMAP=" + rd("worldmap.json").strip() + ";") if os.path.exists(wm) else "")
     html = html.replace("/*__DATA__*/", "window.FC=" + json.dumps(data, separators=(",", ":")) + ";")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

@@ -15,6 +15,7 @@
     { id: "cn-logic", n: "China Logic" },
     { id: "cn-dram", n: "China DRAM" },
     { id: "asml", n: "ASML Units" },
+    { id: "updates", n: "Updates" },
     { id: "method", n: "Method" },
     { id: "disclaimer", n: "Disclaimer" }
   ];
@@ -69,12 +70,21 @@
   }
 
   // ---------- company table (logic or DRAM)
-  function companyCard(t, open) {
+  function companyCard(t, open, ci, warm) {
     var d = el("details", "card"); if (open) d.open = true;
     var k = t.total;
     var s = el("summary", "",
       '<span class="chev">›</span><span class="dot" style="background:' + (CO[t.company] || CO.Other) + '"></span>' + esc(t.company));
     d.appendChild(s);
+    var vk = "v|" + t.company, tlv = !!st.open[vk];
+    var vt = el("div", "vt");
+    [["Table", false], ["Timeline", true]].forEach(function (o) {
+      var b = el("button", "", o[0]); b.setAttribute("aria-pressed", String(tlv === o[1]));
+      b.onclick = function () { st.open[vk] = o[1]; render(true); };
+      vt.appendChild(b);
+    });
+    d.appendChild(vt);
+    if (tlv) { d.appendChild(cardTimeline(t, ci || 0, !!warm)); return d; }
     var wrap = el("div", "scroll"), tb = el("table");
     tb.appendChild(head(LEFT_LOGIC));
     var body = el("tbody"), any = false;
@@ -210,7 +220,7 @@
     sum_.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(s.title) + " by company"));
     sum_.appendChild(companySummary(s));
     f.appendChild(sum_);
-    s.tables.forEach(function (t, i) { var card = companyCard(t, i === 0 || !!st.q); if (card) f.appendChild(card); });
+    s.tables.forEach(function (t, i) { var card = companyCard(t, i === 0 || !!st.q, i, id.indexOf("cn") === 0); if (card) f.appendChild(card); });
     return f;
   }
 
@@ -412,6 +422,8 @@
       '<div class="cap">ASML is the sole EUV supplier and reports its shipments quarterly. Because a fab\'s capacity fixes the scanners it needs, those counts test the capacity record, and ASML\'s build limits bound the outlook.</div>';
     f.appendChild(hero);
     f.appendChild(chartsBlock());
+    var mp = fabMap(); if (mp) f.appendChild(mp);
+    f.appendChild(comingOnline());
     f.appendChild(el("h2", "", "By segment"));
     f.appendChild(el("div", "note", "Capacity by segment. Tool installs add up across segments and the untracked buckets to ASML's units."));
     var card = el("div", "card");
@@ -472,6 +484,10 @@
        ["High-NA", fmt(sum6(SG.hna), "euv"), "units " + Y[0] + "–" + Y[t5] + ", within the EUV total", spark(SG.hna, "#90d2ff", "bar", "euv")],
        ["Immersion installs", fmt(sum6(SG.arfi), "arfi"), "units " + Y[0] + "–" + Y[t5], spark(SG.arfi, "#dd8123", "bar", "arfi")]].map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") + "</div>";
     f.appendChild(hz);
+    var HS = D.history, hg = el("div", "charts one");
+    hg.appendChild(histChart("EUV Units, Reported and Outlook", "units a year", [{ name: "Low-NA", v: HS.lna, c: "#3987e6" }, { name: "High-NA", v: HS.hna, c: "#90d2ff" }], "euv"));
+    hg.appendChild(histChart("Immersion Units, Reported and Outlook", "units a year", [{ name: "Immersion", v: HS.arfi, c: "#dd8123" }], "arfi"));
+    f.appendChild(hg);
     var gm = el("div", "charts two"), em = mix(U.euv), am = mix(U.arfi);
     var mser = function (m, hue) { var ks = Object.keys(m).filter(function (k) { return sum6(m[k]); }); var rp = ramp(hue, Math.max(ks.length, 2)); return ks.map(function (k, i) { return { name: k, v: m[k], c: rp[i] }; }); };
     gm.appendChild(stackChart("EUV installs by model", "units", mser(em, 255), "units", "euv", 0, true));
@@ -737,15 +753,233 @@
       e.querySelectorAll(":scope > .cn").forEach(function (c) { c.textContent = tc(c.textContent); });
     });
   }
+  // ---------- quarters, timelines, map, history, updates, CSV
+  function qIdx(q) { var m = /^([1-4])Q(\d{2})$/.exec(q || ""); return m ? (2000 + +m[2] - Y[0]) * 4 + (+m[1] - 1) : null; }
+  function allRows(filter) {
+    var out = [];
+    D.sections.forEach(function (s) {
+      var warm = s.id.indexOf("cn") === 0;
+      s.tables.forEach(function (t, i) {
+        t.groups.forEach(function (g) { g.rows.forEach(function (r) { if (!filter || filter(r, s, t)) out.push({ r: r, s: s, t: t, c: coColour(t.company, i, warm) }); }); });
+      });
+    });
+    return out;
+  }
+  // Gantt of phases: faint from first tool to volume production, then solid while capacity ramps
+  function timeline(items, opts) {
+    opts = opts || {};
+    var NQ = Y.length * 4, rowH = 22, L = narrow ? 120 : 250, R = 54, W = 1100, T = 22, H = T + items.length * rowH + 6;
+    var pw = W - L - R, qx = function (i) { return L + pw * Math.max(0, Math.min(NQ, i)) / NQ; };
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "tl"); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", opts.label || "Phase timeline");
+    function add(tag, at, par) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); (par || svg).appendChild(e); return e; }
+    Y.forEach(function (y, j) {
+      var x = qx(j * 4); add("line", { x1: x, x2: x, y1: T - 6, y2: H, class: "tg" });
+      var t = add("text", { x: x + pw / Y.length / 2, y: 12, class: "ax", "text-anchor": "middle" }); t.textContent = String(y);
+    });
+    items.forEach(function (it, k) {
+      var r = it.r, y = T + k * rowH, cy = y + rowH / 2, f = qIdx(r.ft), h = qIdx(r.hvm), cap = r.v.cap || [];
+      var g = add("g", { class: "tr" });
+      add("rect", { x: 0, y: y, width: W, height: rowH, class: "rowbg" }, g);
+      var lb = add("text", { x: L - 10, y: cy + 4, class: "lb", "text-anchor": "end" }, g);
+      var lt = (opts.co ? it.t.company + " · " : "") + r.fab + (r.phase ? " " + r.phase : ""); lb.textContent = lt.length > 34 ? lt.slice(0, 33) + "…" : lt;
+      var nd = add("text", { x: L - 10, y: cy + 4, class: "nd", "text-anchor": "end" }, g); nd.textContent = "";
+      if (f != null && (h == null || h > f)) add("rect", { x: qx(f), y: cy - 3, width: Math.max(2, qx(h == null ? NQ : h) - qx(f)), height: 6, rx: 3, fill: it.c, opacity: 0.32 }, g);
+      if (h != null && h < NQ) add("rect", { x: qx(h), y: cy - 5, width: Math.max(3, qx(NQ) - qx(h)), height: 10, rx: 5, fill: it.c }, g);
+      if (h != null && h < 0 && f == null) add("rect", { x: qx(0), y: cy - 5, width: qx(NQ) - qx(0), height: 10, rx: 5, fill: it.c }, g);
+      if (f != null && f >= 0 && f < NQ) add("circle", { cx: qx(f), cy: cy, r: 3, fill: it.c }, g);
+      var c5 = cap[cap.length - 1];
+      if (c5) { var v = add("text", { x: W - 6, y: cy + 4, class: "cv5", "text-anchor": "end" }, g); v.textContent = fmt(c5, "cap"); }
+      var hit = add("rect", { x: 0, y: y, width: W, height: rowH, fill: "transparent" }, g);
+      hit.addEventListener("mousemove", function (ev) {
+        tipShow(ev, '<div class="th">' + esc(it.t.company) + " · " + esc(r.fab) + (r.phase ? " " + esc(r.phase) : "") + "</div>" +
+          '<div class="tr"><span>Node</span><b>' + esc(r.node || "–") + "</b></div>" +
+          '<div class="tr"><span>Location</span><b>' + esc(r.loc || "–") + "</b></div>" +
+          '<div class="tr"><span>First tool</span><b>' + esc(r.ft || "–") + '</b></div><div class="tr"><span>Volume production</span><b>' + esc(r.hvm || "–") + "</b></div>" +
+          '<div class="tr tt"><span>Capacity end-' + Y[Y.length - 1] + "</span><b>" + fmt(c5, "cap") + " kwpm</b></div>");
+        g.classList.add("on");
+      });
+      hit.addEventListener("mouseleave", function () { tipHide(); g.classList.remove("on"); });
+    });
+    var x0 = add("text", { x: W - 6, y: 12, class: "ax", "text-anchor": "end" }); x0.textContent = "kwpm " + Y[Y.length - 1];
+    var w = el("div", "tlw"); w.appendChild(svg);
+    w.appendChild(el("div", "tlk", '<span><i class="a"></i>First tool to volume production</span><span><i class="b"></i>In volume production</span><span>Value: capacity at end-' + Y[Y.length - 1] + "</span>"));
+    return w;
+  }
+  function cardTimeline(t, i, warm) {
+    var NQ = Y.length * 4, items = [];
+    t.groups.forEach(function (g) { g.rows.forEach(function (r) {
+      var f = qIdx(r.ft), h = qIdx(r.hvm);
+      if ((f != null && f >= 0 && f < NQ) || (h != null && h >= 0 && h < NQ)) items.push({ r: r, t: t, c: coColour(t.company, i, warm) });
+    }); });
+    items.sort(function (a, b) { return (qIdx(a.r.hvm) == null ? 99 : qIdx(a.r.hvm)) - (qIdx(b.r.hvm) == null ? 99 : qIdx(b.r.hvm)); });
+    if (!items.length) return el("div", "note pad", "No phases start or reach volume production in " + Y[0] + "–" + Y[Y.length - 1] + ".");
+    var w = timeline(items, { label: t.company + " timeline" });
+    w.insertBefore(el("div", "note pad", "Phases that get their first tool or reach volume production in " + Y[0] + "–" + Y[Y.length - 1] + ", by start of volume production."), w.firstChild);
+    return w;
+  }
+  function comingOnline() {
+    var NQ = Y.length * 4;
+    var items = allRows(function (r) { var h = qIdx(r.hvm); return h != null && h >= 4 && h < NQ && (r.v.cap || [])[Y.length - 1] > 0; });
+    items.sort(function (a, b) { return b.r.v.cap[Y.length - 1] - a.r.v.cap[Y.length - 1]; });
+    items = items.slice(0, 12).sort(function (a, b) { return qIdx(a.r.hvm) - qIdx(b.r.hvm); });
+    var c = el("div", "card tlcard");
+    c.appendChild(el("div", "ct2", '<span class="cn">Coming Online</span><span class="cs">The 12 largest phases reaching volume production in ' + (Y[0] + 1) + "–" + Y[Y.length - 1] + "</span>"));
+    c.appendChild(timeline(items, { co: true, label: "Largest phases coming online" }));
+    return c;
+  }
+
+  var CITY = {"Austin":[-97.74,30.27],"Beijing":[116.4,39.9],"Boise":[-116.2,43.62],"Chandler":[-111.84,33.3],"Cheongju":[127.49,36.64],"Chitose":[141.65,42.82],"Hefei":[117.23,31.82],"Hillsboro":[-122.99,45.52],"Hiroshima":[132.46,34.39],"Hsinchu":[120.97,24.8],"Hwaseong":[126.83,37.2],"Icheon":[127.44,37.27],"Jinjiang":[118.55,24.78],"Kaohsiung":[120.31,22.63],"Kiryat Gat":[34.76,31.61],"Kumamoto":[130.71,32.8],"Leixlip":[-6.5,53.37],"Licking County":[-82.7,40.08],"Manassas":[-77.48,38.75],"Nanjing":[118.8,32.06],"New Taipei":[121.46,25.01],"Onondaga":[-76.15,43.15],"Phoenix":[-112.07,33.45],"Pyeongtaek":[127.11,36.99],"Shanghai":[121.47,31.23],"Shenzhen":[114.06,22.54],"Taichung":[120.68,24.15],"Tainan":[120.21,22.99],"Taoyuan":[121.3,24.99],"Taylor":[-97.41,30.57],"Tongluo":[120.79,24.49],"Wuhan":[114.31,30.59],"Wuxi":[120.31,31.49],"Yongin":[127.18,37.24],"Dresden":[13.74,51.05],"Magdeburg":[11.63,52.12]};
+  function cityOf(loc) { var c = String(loc || "").split(",")[0].replace(/\s*\(.*\)/, "").trim(); return CITY[c] ? c : null; }
+  function fabMap() {
+    var M = window.WMAP; if (!M) return null;
+    var k5 = Y.length - 1, agg = {}, seg = st.mapSeg || "logic";
+    allRows(function (r, s) { return (s.id.indexOf("dram") >= 0 ? "dram" : "logic") === seg; }).forEach(function (it) {
+      var c = cityOf(it.r.loc), v = (it.r.v.cap || [])[k5] || 0; if (!c || v <= 0) return;
+      var a = agg[c] = agg[c] || { city: c, loc: it.r.loc.replace(/\s*\(.*\)/, ""), cap: 0, co: {}, n: 0 };
+      a.cap += v; a.n++; a.co[it.t.company] = a.co[it.t.company] || { v: 0, c: it.c }; a.co[it.t.company].v += v;
+    });
+    var pts = Object.keys(agg).map(function (k) { return agg[k]; });
+    var proj = function (ll) { var lam = ll[0] * Math.PI / 180, phi = ll[1] * Math.PI / 180; return [M.tx + M.scale * lam, M.ty - M.scale * Math.log(Math.tan(Math.PI / 4 + phi / 2))]; };
+    var maxCap = Math.max.apply(null, pts.map(function (p) { return p.cap; }));
+    var ns = "http://www.w3.org/2000/svg";
+    function panel(vb, zoom, cls) {
+      var svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", vb.join(" ")); svg.setAttribute("class", "map " + cls);
+      svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Fab map");
+      var land = document.createElementNS(ns, "path"); land.setAttribute("d", M.d); land.setAttribute("class", "land"); svg.appendChild(land);
+      pts.slice().sort(function (a, b) { return b.cap - a.cap; }).forEach(function (p) {
+        var xy = proj(CITY[p.city]), top = Object.keys(p.co).sort(function (a, b) { return p.co[b].v - p.co[a].v; });
+        var r = (3 + 17 * Math.sqrt(p.cap / maxCap)) / zoom;
+        var g = document.createElementNS(ns, "g"); g.setAttribute("class", "pt");
+        var halo = document.createElementNS(ns, "circle"); halo.setAttribute("cx", xy[0]); halo.setAttribute("cy", xy[1]); halo.setAttribute("r", r * 1.9); halo.setAttribute("fill", p.co[top[0]].c); halo.setAttribute("class", "halo"); g.appendChild(halo);
+        var c = document.createElementNS(ns, "circle"); c.setAttribute("cx", xy[0]); c.setAttribute("cy", xy[1]); c.setAttribute("r", r); c.setAttribute("fill", p.co[top[0]].c);
+        c.setAttribute("stroke", "#0b0b0d"); c.setAttribute("stroke-width", 1.2 / zoom); g.appendChild(c);
+        g.addEventListener("mousemove", function (ev) {
+          tipShow(ev, '<div class="th">' + esc(p.loc) + "</div>" + top.map(function (n) { return '<div class="tr"><i style="background:' + p.co[n].c + '"></i><span>' + esc(n) + "</span><b>" + fmt(p.co[n].v, "cap") + "</b></div>"; }).join("") +
+            '<div class="tr tt"><span>' + p.n + " phase" + (p.n > 1 ? "s" : "") + ", end-" + Y[k5] + "</span><b>" + fmt(p.cap, "cap") + " kwpm</b></div>");
+          g.classList.add("on");
+        });
+        g.addEventListener("mouseleave", function () { tipHide(); g.classList.remove("on"); });
+        svg.appendChild(g);
+      });
+      return svg;
+    }
+    var a = proj([104, 44]), b = proj([144, 20.5]), z = (M.W) / (b[0] - a[0]);
+    var c = el("div", "card mapcard");
+    c.appendChild(el("div", "ct2", '<span class="cn">Where the Capacity Sits</span><span class="cs">' + (seg === "logic" ? "Logic" : "DRAM") + " capacity at end-" + Y[k5] + " by city, including China, sized by kwpm and coloured by the largest company there</span>"));
+    var vt = el("div", "vt");
+    [["Logic", "logic"], ["DRAM", "dram"]].forEach(function (o) { var b = el("button", "", o[0]); b.setAttribute("aria-pressed", String(seg === o[1])); b.onclick = function () { st.mapSeg = o[1]; render(true); }; vt.appendChild(b); });
+    c.appendChild(vt);
+    var row = el("div", "maps");
+    var w1 = el("div", "mp1"); w1.appendChild(panel([0, 0, M.W, M.H], 1, "world")); w1.appendChild(el("div", "mlab", "World"));
+    var w2 = el("div", "mp2"); w2.appendChild(panel([a[0], a[1], b[0] - a[0], (b[0] - a[0]) * 0.75], z * 0.75, "asia")); w2.appendChild(el("div", "mlab", "East Asia"));
+    row.appendChild(w1); row.appendChild(w2); c.appendChild(row);
+    var cos = {}; pts.forEach(function (p) { Object.keys(p.co).forEach(function (n) { cos[n] = cos[n] || { v: 0, c: p.co[n].c }; cos[n].v += p.co[n].v; }); });
+    var lg = el("div", "mlg"); Object.keys(cos).sort(function (x, y) { return cos[y].v - cos[x].v; }).slice(0, 12).forEach(function (n) { lg.appendChild(el("span", "", '<i style="background:' + cos[n].c + '"></i>' + esc(n))); });
+    c.appendChild(lg);
+    return c;
+  }
+
+  // reported history then the outlook, on one axis per tool family
+  function histChart(title, sub, series, kind) {
+    var H0 = D.history, ys = H0.years, nR = ys.indexOf(Y[0]) + 1;
+    var card = el("div", "chart wide");
+    var tot = ys.map(function (y, j) { return series.reduce(function (a, s) { return a + (s.v[j] || 0); }, 0); });
+    card.appendChild(el("div", "ct", '<span class="cn">' + esc(title) + '</span><span class="cs">' + esc(sub) + "</span>"));
+    card.appendChild(el("div", "chd", "<b>" + fmt(tot[ys.length - 1], kind) + "</b><span>in " + ys[ys.length - 1] + " · " + fmt(tot[nR - 1], kind) + " in " + ys[nR - 1] + "</span>"));
+    var lg = el("div", "lg"); lg.appendChild(el("span", "", '<i style="background:#5b5b63"></i>Reported'));
+    series.forEach(function (s) { lg.appendChild(el("span", "", '<i style="background:' + s.c + '"></i>' + esc(s.name) + (series.length > 1 ? "" : " outlook"))); });
+    card.appendChild(lg);
+    var W = 760, Hh = 210, L = 38, R = 6, T = 20, B = 22, pw = W - L - R, ph = Hh - T - B;
+    var step = niceStep(Math.max.apply(null, tot) * 1.1 / 4), nt = Math.ceil(Math.max.apply(null, tot) * 1.1 / step), mx = step * nt;
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + Hh); svg.setAttribute("class", "cv"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", title);
+    function add(tag, at, par) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); (par || svg).appendChild(e); return e; }
+    for (var t = 0; t <= nt; t++) { var gy = T + ph - ph * t / nt; add("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: t ? "gl" : "bl" }); if (t % 2 === 0 || t === nt) { var tx = add("text", { x: L - 6, y: gy + 3.5, class: "ax", "text-anchor": "end" }); tx.textContent = tickFmt(step * t); } }
+    var band = pw / ys.length, bw = Math.min(30, band * 0.58);
+    var dx = L + band * nR; add("line", { x1: dx, x2: dx, y1: T - 8, y2: T + ph, class: "div" });
+    var lt = add("text", { x: dx - 6, y: T - 8, class: "ax", "text-anchor": "end" }); lt.textContent = "Reported";
+    var rt = add("text", { x: dx + 6, y: T - 8, class: "ax", "text-anchor": "start" }); rt.textContent = "Outlook";
+    ys.forEach(function (y, j) {
+      var cx = L + band * j + band / 2, x = cx - bw / 2, acc = 0, rep = j < nR, gq = add("g", { class: "col" });
+      series.forEach(function (s, i) {
+        var v = s.v[j] || 0; if (v <= 0) return;
+        var h = ph * v / mx, y0 = T + ph - ph * (acc + v) / mx, last = i === series.length - 1 || !series.slice(i + 1).some(function (q) { return q.v[j] > 0; });
+        var fill = rep ? (i ? "#7c7c86" : "#5b5b63") : s.c, hh = Math.max(0, h - (last ? 0 : 2));
+        if (last) add("path", { d: topPath(x, y0, bw, hh, 5), fill: fill }, gq); else add("rect", { x: x, y: y0 + 2, width: bw, height: hh, fill: fill }, gq);
+        acc += v;
+      });
+      var lb = add("text", { x: cx, y: T + ph - ph * tot[j] / mx - 6, class: "vl" + (j === ys.length - 1 ? " last" : ""), "text-anchor": "middle" }); lb.textContent = fmt(tot[j], kind);
+      var yl = add("text", { x: cx, y: Hh - 6, class: "ax", "text-anchor": "middle" }); yl.textContent = "’" + String(y).slice(2);
+      var hit = add("rect", { x: cx - band / 2, y: T, width: band, height: ph, fill: "transparent" });
+      hit.addEventListener("mousemove", function (ev) {
+        tipShow(ev, '<div class="th">' + y + " · " + (rep ? "reported" : y === Y[0] + 1 ? "reported to 3Q26, outlook for 4Q" : "outlook") + "</div>" +
+          series.filter(function (s) { return s.v[j]; }).map(function (s) { return '<div class="tr"><i style="background:' + s.c + '"></i><span>' + esc(s.name) + "</span><b>" + fmt(s.v[j], kind) + "</b></div>"; }).join("") +
+          (series.length > 1 ? '<div class="tr tt"><span>Total</span><b>' + fmt(tot[j], kind) + " units</b></div>" : ""));
+        svg.classList.add("hov"); gq.classList.add("on");
+      });
+      hit.addEventListener("mouseleave", function () { tipHide(); svg.classList.remove("hov"); gq.classList.remove("on"); });
+    });
+    card.appendChild(svg);
+    return card;
+  }
+
+  function updatesView() {
+    var C = D.changes || { log: [], stats: {} }, S = C.stats, f = document.createDocumentFragment();
+    var h = el("div", "hero");
+    h.innerHTML = '<div class="hl">What Changed<span>Every number on this site traces to a dated change record with its source and confidence.</span></div>' +
+      '<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+      [["Change records", fmt(S.changes, "cap"), "dated edits to the fab registry"], ["Fab phases", fmt(S.phases, "cap"), "touched by at least one change"], ["Linked sources", fmt(S.with_url, "cap"), "from " + S.domains + " publications and company sites"]]
+        .map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div></div>"; }).join("") + "</div>";
+    f.appendChild(h);
+    var g = el("div", "upd");
+    var lc = el("div", "card log"); lc.appendChild(el("div", "ct2", '<span class="cn">Change Log</span><span class="cs">Recent changes, newest first</span>'));
+    var ul = el("ol", "tlog");
+    C.log.slice(0, 8).forEach(function (e) {
+      var d = new Date(e.date + "T00:00:00Z");
+      ul.appendChild(el("li", "", '<time>' + d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) + "</time><b>" + esc(e.title) + "</b><p>" + esc(e.detail) + "</p>"));
+    });
+    lc.appendChild(ul); g.appendChild(lc);
+    f.appendChild(g);
+    return f;
+  }
+
+  function csvOf(tb) {
+    var rows = [];
+    tb.querySelectorAll("tr").forEach(function (tr) {
+      if (tr.classList.contains("band")) return;
+      var cells = []; tr.querySelectorAll("th,td").forEach(function (c) {
+        var t = (c.querySelector(".ph") ? c.firstChild.textContent : c.textContent).replace(/^[+−=]\s*/, "").replace(/\s+/g, " ").trim();
+        if (t === "–") t = ""; cells.push(/[",]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t);
+      });
+      rows.push(cells.join(","));
+    });
+    return rows.join("\n");
+  }
+  function addDownloads(root) {
+    root.querySelectorAll("details.card").forEach(function (d) {
+      var tb = d.querySelector(":scope > .scroll > table"), s = d.querySelector(":scope > summary"); if (!tb || !s || s.querySelector(".dl")) return;
+      var b = el("button", "dl", "CSV"); b.title = "Download this table as CSV";
+      b.onclick = function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var name = (s.textContent.replace("›", "").replace("CSV", "").trim() || "table").replace(/[^\w]+/g, "-").toLowerCase();
+        var head = "# " + document.title + " · " + (st.tab) + " · " + mets().map(function (m) { return m.band; }).join(" / ") + " · built " + D.built + "\n";
+        var a = el("a"); a.href = URL.createObjectURL(new Blob([head + csvOf(tb)], { type: "text/csv" })); a.download = name + ".csv"; document.body.appendChild(a); a.click(); a.remove();
+      };
+      s.appendChild(b);
+    });
+  }
   function render(keep) {
     var y = window.scrollY, m = document.getElementById("main"), openCards = {};
     m.querySelectorAll("details.card").forEach(function (d, i) { openCards[i] = d.open; });
     m.innerHTML = "";
-    var v = st.tab === "overview" ? overview() : st.tab === "asml" ? asmlView() : st.tab === "method" ? methodView() : st.tab === "disclaimer" ? disclaimerView() : section(st.tab);
+    var v = st.tab === "overview" ? overview() : st.tab === "asml" ? asmlView() : st.tab === "method" ? methodView() : st.tab === "disclaimer" ? disclaimerView() : st.tab === "updates" ? updatesView() : section(st.tab);
     m.appendChild(v);
     titleCase(m);
+    addDownloads(m);
     if (keep) { m.querySelectorAll("details.card").forEach(function (d, i) { if (openCards[i] != null) d.open = openCards[i]; }); window.scrollTo(0, y); }
-    document.getElementById("metrics").style.visibility = (st.tab === "asml" || st.tab === "method" || st.tab === "disclaimer") ? "hidden" : "visible";
+    document.getElementById("metrics").style.visibility = (st.tab === "asml" || st.tab === "method" || st.tab === "disclaimer" || st.tab === "updates") ? "hidden" : "visible";
   }
   function seg(id, items, key, role) {
     var n = document.getElementById(id); n.innerHTML = "";
@@ -756,7 +990,7 @@
       n.appendChild(b);
     });
   }
-  document.getElementById("built").textContent = "Model run " + D.built + " · 2025–2030";
+  document.getElementById("built").textContent = "Updated " + new Date(D.built.replace(" UTC", "Z").replace(" ", "T")).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + " · Outlook " + Y[0] + "–" + Y[Y.length - 1];
   seg("tabs", TABS, "tab", "tab");
   function chips() {
     var n = document.getElementById("metrics"); n.innerHTML = "";
