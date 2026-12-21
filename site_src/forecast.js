@@ -12,9 +12,9 @@
     { id: "overview", n: "Overview" },
     { id: "logic", n: "Logic" },
     { id: "dram", n: "DRAM" },
-    { id: "cn-logic", n: "China logic" },
+    { id: "cn-logic", n: "China Logic" },
     { id: "cn-dram", n: "China DRAM" },
-    { id: "asml", n: "ASML units" },
+    { id: "asml", n: "ASML Units" },
     { id: "method", n: "Method" },
     { id: "disclaimer", n: "Disclaimer" }
   ];
@@ -660,12 +660,33 @@
       '<section><h2><span>7</span>Corrections</h2><p>If you believe something here is wrong, we welcome corrections with a public source, and will review and update the outlook where warranted.</p></section>';
     f.appendChild(a); return f;
   }
+
+  var SMALL = { a: 1, an: 1, and: 1, as: 1, at: 1, by: 1, for: 1, from: 1, in: 1, nor: 1, of: 1, on: 1, or: 1, per: 1, the: 1, to: 1, vs: 1, via: 1, with: 1 };
+  function tc(str) {
+    var first = true;
+    return str.replace(/[A-Za-z][A-Za-z'’]*/g, function (w, off, all) {
+      var prev = all.slice(0, off), isFirst = !/[A-Za-z0-9]/.test(prev) || /[:—–]\s*$/.test(prev);
+      var lw = w.toLowerCase();
+      if (!isFirst && SMALL[lw] && w === lw) return w;
+      if (w !== lw && w !== w[0] + w.slice(1).toLowerCase()) return w; // keep ASML, EUV, kwpm-like mixed
+      if (/^(kwpm|wph|nm|mm)$/i.test(w)) return w;
+      return w[0].toUpperCase() + w.slice(1);
+    });
+  }
+  function titleCase(root) {
+    var sel = "h1, h2, .hl, .ct .cn, details.card > summary, .chart .ct";
+    root.querySelectorAll(sel).forEach(function (e) {
+      e.childNodes.forEach(function (n) { if (n.nodeType === 3 && n.nodeValue.trim()) n.nodeValue = tc(n.nodeValue); });
+      e.querySelectorAll(":scope > .cn").forEach(function (c) { c.textContent = tc(c.textContent); });
+    });
+  }
   function render(keep) {
     var y = window.scrollY, m = document.getElementById("main"), openCards = {};
     m.querySelectorAll("details.card").forEach(function (d, i) { openCards[i] = d.open; });
     m.innerHTML = "";
     var v = st.tab === "overview" ? overview() : st.tab === "asml" ? asmlView() : st.tab === "method" ? methodView() : st.tab === "disclaimer" ? disclaimerView() : section(st.tab);
     m.appendChild(v);
+    titleCase(m);
     if (keep) { m.querySelectorAll("details.card").forEach(function (d, i) { if (openCards[i] != null) d.open = openCards[i]; }); window.scrollTo(0, y); }
     document.getElementById("metrics").style.visibility = (st.tab === "asml" || st.tab === "method" || st.tab === "disclaimer") ? "hidden" : "visible";
   }
