@@ -174,7 +174,7 @@
   // two families, validated on the dark panel: cool for companies outside China, warm for China, grey for the rest
   var CO = {"TSMC": "#2a71e5", "Samsung": "#2dadc3", "SK Hynix": "#6d52bc", "Micron": "#24b6a1", "Intel": "#228f61", "Samsung Foundry": "#b57dd6", "CXMT": "#d64a33", "YMTC": "#be9a11", "China DRAM": "#bd3748", "China Logic": "#dd8123", "China Misc": "#ab4261", "Other": "#4a4a50"};
   // China entities share one red tonal family so they read as a block
-  var CN = ["CXMT", "YMTC", "China DRAM", "China Logic", "China Misc"];
+  var CN = ["CXMT", "YMTC", "China DRAM", "China Logic"];
   function oklch(L, C, h) {
     var a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180);
     var l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.2914855480 * b;
@@ -284,7 +284,7 @@
     var byCo = EORD.concat(["Other"]).filter(function (k) { return eacc[k]; }).map(function (k) { return { name: k, v: eacc[k] }; });
     g1.appendChild(stackChart("EUV installs by company", "units", coCol(byCo), "units", "euv", 0, true));
     var AGRP = { "Samsung Foundry": "Samsung", "China other DRAM": "China DRAM", "JHICC": "China DRAM", "SwaySure": "China DRAM",
-      "SMIC": "China Logic", "Huawei": "China Logic", "PXW": "China Logic", "Hua Hong (HLMC)": "China Logic" };
+      "SMIC": "China Logic", "Huawei": "China Logic", "PXW": "China Logic", "Hua Hong (HLMC)": "China Logic", "China Misc": "China Logic" };
     var AORD = ["TSMC", "Samsung", "SK Hynix", "Micron"].concat(CN), acc = {};
     U.arfi.groups.forEach(function (g) {
       var k = AGRP[g.name] || g.name; if (AORD.indexOf(k) < 0) k = "Other";
@@ -330,9 +330,15 @@
     f.appendChild(el("h2", "", "By segment"));
     f.appendChild(el("div", "note", "Capacity by segment. Tool installs add up across segments and the untracked buckets to ASML's units."));
     var card = el("div", "card");
-    var extra = S.other.map(function (o) { return { name: "+ " + o.name, v: o.v, cls: "rc" }; });
+    // the untracked China bucket's tools are shown inside China logic
+    var cmisc = S.other.filter(function (o) { return o.name === "China Misc"; })[0];
+    var extra = S.other.filter(function (o) { return o !== cmisc; }).map(function (o) { return { name: "+ " + o.name, v: o.v, cls: "rc" }; });
     // capacity is only meaningful per segment; logic and DRAM wafers are never added together
-    var segRows = S.rows.filter(function (r) { return r.cls === "seg"; });
+    var segRows = S.rows.filter(function (r) { return r.cls === "seg"; }).map(function (r) {
+      if (!cmisc || r.name !== "China logic") return r;
+      var v = {}; Object.keys(r.v).forEach(function (k) { v[k] = k === "cap" ? r.v[k] : r.v[k].map(function (x, j) { return (x || 0) + ((cmisc.v[k] || [])[j] || 0); }); });
+      return { name: r.name, v: v, cls: r.cls };
+    });
     var gt = {}; Object.keys(g).forEach(function (k) { gt[k] = k === "cap" ? g[k].map(function () { return null; }) : g[k]; });
     var wrap = namedTable(segRows, { name: "= Total tool installs", v: gt }, extra);
     card.appendChild(wrap); f.appendChild(card);
