@@ -449,8 +449,10 @@
         '<p>Each Low-NA tool manages about ' + r1(M.wppd_lna) + ' effective passes a day across the logic layer mix, available ' + r1(M.avail_lna * 100) + '% of the time once uptime and utilisation are counted. Tools are whole units, so the count rounds up:</p>' +
         eq(v("T") + " = ⌈" + fr(v("P"), v("W") + " · " + v("α")) + "⌉ = ⌈" + fr(r1(pd), r1(M.wppd_lna) + " × " + M.avail_lna) + "⌉ = ⌈" + r1(t, 1) + "⌉ = " + Math.ceil(t)) +
         '<p>Faster generations need fewer tools for the same phase. Throughput scales with the model installed:</p>' +
-        '<table class="mt"><thead><tr><th>Model</th><th>WPH</th><th>Effective passes a day</th><th>Tools needed</th><th>Installed</th></tr></thead><tbody>' + rows + "</tbody></table>" +
-        '<p>The same phase also needs immersion for its ' + M.arfi_best + ' critical and ' + M.arfi_std + ' less critical immersion exposures, about ' + r1(ta, 1) + ' and ' + r1(ts, 1) + ' tools, so <b>' + (Math.ceil(ta) + Math.ceil(ts)) + '</b> immersion scanners alongside the EUV fleet.</p></section>';
+        '<table class="mt"><thead><tr><th>Model</th><th>WPH</th><th>Effective passes a day</th><th>Before rounding</th><th>Tools installed</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+        '<p>The same phase also runs ' + M.arfi_best + ' critical and ' + M.arfi_std + ' less critical immersion exposures. Each tool type is rounded up to whole scanners on its own:</p>' +
+        eq(v("T") + "<sub>ArFi</sub> = ⌈" + r1(ta, 1) + "⌉ + ⌈" + r1(ts, 1) + "⌉ = " + Math.ceil(ta) + " + " + Math.ceil(ts) + " = " + (Math.ceil(ta) + Math.ceil(ts))) +
+        '<p>so <b>' + (Math.ceil(ta) + Math.ceil(ts)) + '</b> immersion scanners sit alongside the EUV fleet. Fractions never appear in the forecast: a phase that needs 8.1 tools gets 9.</p></section>';
     }
     h += '<section><h2><span>' + (++sn) + '</span>The moving parts</h2><p>A tool count is the product of many inputs, and each is tracked separately so that any number can be traced to its source:</p><div class="parts">' +
       [["Cleanroom", "area per phase, fixed when built"], ["Node", "sets tools per kwspm and so capacity per area"], ["Process flow", "exposures by type, multi-patterning in full"],
