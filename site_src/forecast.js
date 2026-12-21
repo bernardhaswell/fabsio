@@ -423,7 +423,6 @@
     f.appendChild(hero);
     f.appendChild(chartsBlock());
     var mp = fabMap(); if (mp) f.appendChild(mp);
-    f.appendChild(comingOnline());
     f.appendChild(el("h2", "", "By segment"));
     f.appendChild(el("div", "note", "Capacity by segment. Tool installs add up across segments and the untracked buckets to ASML's units."));
     var card = el("div", "card");
