@@ -466,7 +466,7 @@
     var hz = el("div", "hero");
     var SG = D.summary.grand, t5 = Y.length - 1;
     var mix = function (T) { var acc = {}; T.groups.forEach(function (g) { g.rows.forEach(function (r) { acc[r.name] = acc[r.name] || Y.map(function () { return 0; }); r.v.forEach(function (v, j) { acc[r.name][j] += v || 0; }); }); }); return acc; };
-    hz.innerHTML = '<div class="hl">Every scanner, placed<span>Each ASML unit is assigned to a company, a fab phase and an exact model. History matches ASML\'s reported shipments; the outlook is what the fabs need.</span></div>' +
+    hz.innerHTML = '<div class="hl">ASML systems<span>EUV and immersion units by company, fab phase and model. History is ASML\'s reported shipments; the outlook follows fab demand.</span></div>' +
       '<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
       [["EUV installs", fmt(sum6(SG.euv), "euv"), "units " + Y[0] + "–" + Y[t5], spark(SG.euv, "#3987e6", "bar", "euv")],
        ["High-NA", fmt(sum6(SG.hna), "euv"), "units " + Y[0] + "–" + Y[t5] + ", within the EUV total", spark(SG.hna, "#90d2ff", "bar", "euv")],
