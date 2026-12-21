@@ -174,3 +174,5 @@ table.mt td:first-child{color:var(--tx)}
 .parts div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45}
 .parts b{display:block;color:var(--tx);font-size:13.5px;margin-bottom:2px}
 .parts span{color:var(--tx3)}
+
+.summary p.why{color:var(--tx2);font-size:13.5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:10px}
