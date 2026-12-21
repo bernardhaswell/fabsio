@@ -359,7 +359,17 @@ def build_method():
         "wppd_lna": at(a2["wppd"]["euv_lna"]["logic"], 2026), "avail_lna": up["euv_lna"],
         "wppd_ab": at(a2["wppd"]["arfi_best"]["all"], 2026), "wppd_as": at(a2["wppd"]["arfi_std"]["all"], 2026), "avail_arfi": up["arfi_best"],
         "speed": {k: speed[k] for k in ("NXE:3800E", "NXE:3800F", "NXE:4200G") if k in speed},
+        "wfe": wfe_snippets(),
     }
+
+
+def wfe_snippets():
+    """Per-node exposure and mask counts and the N2 critical layers, extracted from the WFE model by tools/extract_wfe_snippets.py."""
+    f = os.path.join(ROOT, "assumptions", "wfe_method_snippets.json")
+    try:
+        return json.load(open(f))
+    except Exception:
+        return None
 
 
 def yidx(q):
