@@ -156,8 +156,8 @@
   // ---------- views
 
   var HERO_TXT = {
-    "logic": ["Advanced logic outside China", "Leading-edge foundry and IDM capacity at 7 nm-class and below, with the EUV and immersion scanners it implies."],
-    "dram": ["DRAM outside China", "Capacity by maker and node, from 1z to 0b, with the EUV layers each node adds."],
+    "logic": ["Advanced logic", "Outside China. Leading-edge foundry and IDM capacity at 7 nm-class and below, with the EUV and immersion scanners it implies."],
+    "dram": ["DRAM", "Outside China. Capacity by maker and node, from 1z to 0b, with the EUV layers each node adds."],
     "cn-logic": ["Logic in China", "Advanced logic built without EUV. Every critical layer runs on export-licensed immersion tools."],
     "cn-dram": ["DRAM in China", "Memory capacity in China, including foreign-owned fabs, on immersion only."]
   };
