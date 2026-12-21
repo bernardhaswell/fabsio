@@ -1030,6 +1030,11 @@
   document.getElementById("built").textContent = "Updated " + new Date(D.built.replace(" UTC", "Z").replace(" ", "T")).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + " · Outlook " + Y[0] + "–" + Y[Y.length - 1];
   seg("tabs", TABS, "tab", "tab");
   buildDock();
+  // the metric bar sticks right under the header, whatever height the header has
+  (function () {
+    var hd = document.querySelector(".top"), set = function () { document.documentElement.style.setProperty("--hdr", Math.ceil(hd.getBoundingClientRect().height) + "px"); };
+    set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener("resize", set);
+  })();
   function chips() {
     var n = document.getElementById("metrics"); n.innerHTML = "";
     var all = MET.every(function (m) { return st.sel[m.k]; });
