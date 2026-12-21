@@ -533,36 +533,19 @@
     h += '<section><h2><span>' + (++sn) + '</span>Process flow modelling</h2><p>Tool demand is built bottom-up from each node\'s process flow, taken from our wafer fab equipment model. For every logic and DRAM node it counts lithography exposures by type: Low-NA EUV, High-NA EUV, critical and less critical immersion, dry ArF, KrF and i-line. Multi-patterning is counted in full, so a self-aligned quadruple-patterned layer contributes all of its passes. The same flow drives the deposition, etch and other tool counts behind the cleanroom sizing above.</p>' +
       '<p>Each node keeps one set of counts across every company that runs it, adjusted only where a company\'s flow is known to differ. That keeps tool intensity consistent from node to node, so a change in tool demand always traces back to a change in capacity, timing or node mix.</p></section>';
     if (M.wfe) (function () {
-      var N = M.wfe.nodes, L = M.wfe.n2_layers, TC = { EUV: "#3987e6", HNA: "#90d2ff", ARFI: "#dd8123", DRY: "#a0662a", KRF: "#5a5a62" };
-      // stacked horizontal bars: exposures by tool per node
-      var mx = Math.max.apply(null, N.map(function (n) { return n.euv + n.arfi + n.dry + n.krf; })), keys = [["euv", "Low-NA EUV", TC.EUV], ["hna", "High-NA", TC.HNA], ["arfi", "Immersion", TC.ARFI], ["dry", "Dry ArF", TC.DRY], ["krf", "KrF", TC.KRF]];
+      var N = M.wfe.nodes, TC = { EUV: "#3987e6", ARFI: "#dd8123", DRY: "#a0662a", KRF: "#5a5a62" };
+      var keys = [["euv", "EUV", TC.EUV], ["arfi", "Immersion", TC.ARFI], ["dry", "Dry ArF", TC.DRY], ["krf", "KrF", TC.KRF]];
+      var mx = Math.max.apply(null, N.map(function (n) { return keys.reduce(function (a, k) { return a + (n[k[0]] || 0); }, 0); }));
       var bars = N.map(function (n) {
         var tot = keys.reduce(function (a, k) { return a + (n[k[0]] || 0); }, 0);
-        return '<div class="nb"><div class="nbn">' + n.node + '</div><div class="nbb">' + keys.map(function (k) { var v = n[k[0]] || 0; return v ? '<i style="flex:' + v + ';background:' + k[2] + '" title="' + k[1] + ": " + v + '"><span>' + (v >= 6 ? v : "") + "</span></i>" : ""; }).join("") +
+        return '<div class="nb"><div class="nbn">' + n.node + '</div><div class="nbb">' + keys.map(function (k) { var v = n[k[0]] || 0; return v ? '<i style="flex:' + v + ';background:' + k[2] + '"><span>' + (v >= 6 ? v : "") + "</span></i>" : ""; }).join("") +
           '<em style="flex:' + (mx - tot) + '"></em></div><div class="nbm"><b>' + n.masks + "</b> masks</div></div>";
       }).join("");
       var lg = keys.map(function (k) { return '<span><i style="background:' + k[2] + '"></i>' + k[1] + "</span>"; }).join("");
-      // N2 critical layer map
-      var row = function (r) {
-        var t = r.tool === "ARFI" ? "Immersion" : r.tool === "HNA" ? "High-NA" : "EUV", pat = { SE: "single", SADP: "SADP", SAQP: "SAQP", LELE: "LELE", LE3: "LE³" }[r.patterning] || r.patterning;
-        return '<div class="lr"><span class="ln">' + esc(r.layer.replace(/ \(.*\)/, "")) + '</span><span class="lp">' + (r.pitch ? r.pitch + " nm" : "") + '</span><span class="lt" style="--c:' + TC[r.tool] + '">' + t + '</span><span class="lpt">' + pat + '</span><span class="lm">' + Array.apply(null, Array(r.masks)).map(function () { return "<i></i>"; }).join("") + "</span></div>";
-      };
-      var grp = function (g) { var rs = L.filter(function (r) { return r.domain === g[0]; }); return '<div class="lg2"><div class="lgh">' + g[1] + '<span>' + g[0] + "</span></div>" + rs.map(row).join("") + "</div>"; };
-      var groups = '<div class="lcol">' + grp(["FEOL", "Transistor"]) + grp(["MOL", "Contacts"]) +
-        (function () { var n = N.filter(function (x) { return x.node === "N2"; })[0], ks = [["euv", "EUV", TC.EUV], ["arfi", "Immersion", TC.ARFI], ["dry", "Dry ArF", TC.DRY], ["krf", "KrF", TC.KRF]];
-          return '<div class="lg2 lglance"><div class="lgh">N2 at a Glance<span>ALL MASKS</span></div><div class="gv">' + n.masks + '<small>masks per wafer</small></div><div class="gb">' +
-            ks.map(function (k) { return '<i style="flex:' + n[k[0]] + ';background:' + k[2] + '"></i>'; }).join("") + '</div><div class="gl">' +
-            ks.map(function (k) { return '<span><i style="background:' + k[2] + '"></i>' + k[1] + ' <b>' + n[k[0]] + '</b></span>'; }).join("") + '</div></div>'; })() +
-        '<div class="lg2 lkey"><div class="lgh">Reading the map</div><p>Pitch is the tightest pitch the layer prints. Pills show the scanner, then the scheme: single exposure, LELE (two litho-etch passes), SADP (one exposure, spacers halve the pitch). Each square is one mask.</p></div></div>' +
-        '<div class="lcol">' + grp(["BEOL", "Interconnect"]) + "</div>";
-      var n2 = N.filter(function (n) { return n.node === "N2"; })[0], euvL = L.filter(function (r) { return r.tool === "EUV"; }).length, ifL = L.filter(function (r) { return r.tool === "ARFI"; });
       h += '<section><h2><span>' + (++sn) + '</span>Inside a process flow</h2>' +
-        '<p>Each node in our wafer fab equipment model is a full process flow: every mask level, the pitch it prints, the scanner that exposes it and the patterning scheme. The lithography counts that drive every scanner number on this site are sums over those layers. The rule for choosing a tool is the ' + v("k") + '<sub>1</sub> window above: a layer goes to the cheapest scanner that can print its pitch with a workable window, and multi-patterning or a finer tool is used only where it cannot.</p>' +
-        '<div class="wfe"><div class="wfeh"><b>Lithography exposures per wafer, TSMC nodes</b><span class="lgd">' + lg + '</span></div>' + bars + '<div class="wfen">Exposures on each scanner type per wafer, with all-in mask count. A10 High-NA swaps several double-patterned EUV layers for single High-NA exposures.</div></div>' +
-        '<p>Three patterns stand out. EUV enters at N5 and climbs from 13 to about 30 exposures by A10 as more critical layers cross below immersion\'s window. Immersion does not shrink with it: it falls when EUV first replaces quadruple patterning, then rises again as backside power, more threshold-voltage options and denser metal stacks add masks. And total masks climb from about 80 at N5 to over 120 at A10, which is the main reason capacity per cleanroom falls at each node.</p>' +
-        '<h3 class="mh3">The N2 critical layers</h3><p>The ' + L.length + ' critical and cut levels of an N2 flow, front to back. EUV takes ' + euvL + ' of them, every layer from the active area through the tight lower metals, where pitches run from 20 to 48 nm. Immersion keeps the dummy gate, which is easier to split with spacers, and the semi-global and fat metals above M4, where pitches of 36 to 80 nm sit inside its window with double patterning or a single exposure. Each square is one mask.</p>' +
-        '<div class="lmap">' + groups + "</div>" +
-        '<p>Non-critical layers, such as implants, wells and thick-metal levels, run on dry ArF, KrF and i-line and are counted in the same way. In total the N2 flow has <b>' + n2.masks + '</b> masks: ' + n2.euv + ' EUV, ' + n2.arfi + ' immersion, ' + n2.dry + ' dry ArF and ' + n2.krf + ' KrF. That is the ' + M.euv + ' EUV and ' + (M.arfi_best + M.arfi_std) + ' immersion exposures used in the worked example below.</p></section>';
+        '<p>Each node in our wafer fab equipment model is a full process flow: every mask level, the pitch it prints, the scanner that exposes it and the patterning scheme. A layer goes to the cheapest scanner that can print its pitch inside a workable ' + v("k") + '<sub>1</sub> window; multi-patterning or a finer tool is used only where it cannot. The scanner counts on this site are sums over those layers.</p>' +
+        '<div class="wfe"><div class="wfeh"><b>Lithography exposures per wafer, TSMC nodes</b><span class="lgd">' + lg + '</span></div>' + bars + "</div>" +
+        '<p>EUV enters at N5, replacing immersion multi-patterning on the tightest layers, and its count rises at each node after. Total masks climb with it, which is the main reason capacity per cleanroom falls at each shrink.</p></section>';
     })();
     h += '<section><h2><span>' + (++sn) + '</span>Resolution sets the tool</h2><p>The smallest printable half-pitch follows the Rayleigh criterion, where ' + v("λ") + ' is the wavelength, ' + v("NA") + ' the numerical aperture and ' + v("k") + '<sub>1</sub> a process factor whose practical floor for one exposure is about 0.25 to 0.30.</p>' +
       eq(v("CD") + " = " + v("k") + "<sub>1</sub> · " + fr(v("λ"), v("NA"))) +

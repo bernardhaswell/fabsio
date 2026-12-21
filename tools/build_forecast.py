@@ -364,7 +364,7 @@ def build_method():
 
 
 def wfe_snippets():
-    """Per-node exposure and mask counts and the N2 critical layers, extracted from the WFE model by tools/extract_wfe_snippets.py."""
+    """Per-node exposure and mask counts, extracted from the WFE model by tools/extract_wfe_snippets.py."""
     f = os.path.join(ROOT, "assumptions", "wfe_method_snippets.json")
     try:
         return json.load(open(f))
