@@ -275,6 +275,18 @@
   function coCol(rows) { rows.forEach(function (r) { r.c = CO[r.name] || CO.Other; }); return rows; }
   function chartsBlock() {
     var f = document.createDocumentFragment(), S = D.summary, U = D.asml_units;
+    // TSMC on its own scale; Intel and Samsung Foundry share one; the DRAM makers share one
+    var SKIP = { "Rapidus": 1, "TeraFab": 1, "Nanya": 1, "Winbond": 1 }, secs = D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; });
+    function grp(s, c) { return s.id === "dram" ? "dram" : c === "TSMC" ? "tsmc" : "logic"; }
+    var gmax = {};
+    secs.forEach(function (s) { s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var k = grp(s, tb.company); gmax[k] = Math.max(gmax[k] || 0, Math.max.apply(null, tb.total.cap)); }); });
+    secs.forEach(function (s) {
+      f.appendChild(el("h2", "", (s.id === "logic" ? "Logic" : "DRAM") + " capacity by node, ex-China"));
+      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwspm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwspm, newest node on top and lightest. Each node keeps the same shade in every chart, and all three share one scale."));
+      var g = el("div", "charts");
+      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = tone(nodeSeries(tb), s.id === "dram" ? 290 : 255); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
+      f.appendChild(g);
+    });
     f.appendChild(el("h2", "", "Tool installs"));
     f.appendChild(el("div", "note", "Units a year, on an ASML revenue-recognition basis."));
     var g1 = el("div", "charts");
@@ -293,18 +305,6 @@
     var ar = AORD.concat(["Other"]).filter(function (k) { return acc[k]; }).map(function (k) { return { name: k, v: acc[k] }; });
     g1.appendChild(stackChart("ArFi installs by company", "units", coCol(ar), "units", "arfi", 0, true));
     f.appendChild(g1);
-    // TSMC on its own scale; Intel and Samsung Foundry share one; the DRAM makers share one
-    var SKIP = { "Rapidus": 1, "TeraFab": 1, "Nanya": 1, "Winbond": 1 }, secs = D.sections.filter(function (s) { return s.id === "logic" || s.id === "dram"; });
-    function grp(s, c) { return s.id === "dram" ? "dram" : c === "TSMC" ? "tsmc" : "logic"; }
-    var gmax = {};
-    secs.forEach(function (s) { s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var k = grp(s, tb.company); gmax[k] = Math.max(gmax[k] || 0, Math.max.apply(null, tb.total.cap)); }); });
-    secs.forEach(function (s) {
-      f.appendChild(el("h2", "", (s.id === "logic" ? "Logic" : "DRAM") + " capacity by node, ex-China"));
-      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwspm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwspm, newest node on top and lightest. Each node keeps the same shade in every chart, and all three share one scale."));
-      var g = el("div", "charts");
-      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = tone(nodeSeries(tb), s.id === "dram" ? 290 : 255); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
-      f.appendChild(g);
-    });
     return f;
   }
 
