@@ -514,9 +514,17 @@
     var phot = function (dose, px, lam) { return dose * 1e-3 / 1e14 * px * px / ((hc / lam) * J); };
     var n30 = phot(30, 5, 13.5), n60 = phot(60, 5, 13.5), nArF = phot(30, 5, 193);
     var a = el("article", "method");
-    var h = '<header><div class="kick">Method</div><p class="disc">An independent outlook built from public information. Not an official forecast, not company guidance and not investment advice. <a href="#disclaimer">Read the disclaimer</a>.</p><h1>From cleanroom to scanner</h1><p class="ab">The tracker estimates wafer capacity first, phase by phase, then derives the lithography tools each phase needs from first principles. ' +
+    var h = '<header><div class="kick">Method</div><p class="disc">Estimates from public information, for general information only. Not official forecasts and not advice. <a href="#disclaimer">Disclaimer</a>.</p><h1>From cleanroom to scanner</h1><p class="ab">The tracker estimates wafer capacity first, phase by phase, then derives the lithography tools each phase needs from first principles. ' +
       'This page sets out how capacity is sized, how the process flow turns it into tool demand, the physics behind those tool counts, and one worked example: a TSMC N2 phase.</p></header>';
-    h += '<div class="flow">' + ["Cleanroom", "Node capacity", "Process flow", "Exposures per wafer", "Scanner passes a day", "Tools by model", "Install quarter", "ASML units"].map(function (s, i) { return "<span>" + s + "</span>" + (i < 7 ? '<b>→</b>' : ""); }).join("") + "</div>";
+    (function () {
+      var P = M.cap * 1000 * M.euv / M.days, sp = M.speed, base = sp["NXE:3800E"];
+      var tl = ["NXE:3800E", "NXE:3800F", "NXE:4200G"].map(function (k) { return Math.ceil(P / (M.wppd_lna * sp[k] / base * M.avail_lna)); });
+      var st = [["Cleanroom", M.cap + " kwpm", "one N2 phase, sized by floor area"], ["Process Flow", M.euv + " EUV", "exposures per wafer, from the WFE flow"],
+        ["Scanner Demand", fmt(Math.round(P), "cap"), "wafer passes a day"], ["Fleet", tl.join(" / "), "tools on 3800E / 3800F / 4200G"]];
+      h += '<div class="hero mhero"><div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + st.map(function (t, i) {
+        return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + (i < 3 ? '<i class="nx"></i>' : "") + "</div>"; }).join("") +
+        '</div><div class="cap">Every phase in the tracker runs this chain. Faster scanners shrink the fleet for the same wafers, which is why each tool is assigned its exact model by install date.</div></div>';
+    })();
     h += '<section><h2><span>' + (++sn) + '</span>Why scanners anchor the outlook</h2><p>The tracker is a capacity outlook for leading-edge logic and DRAM. Capacity is hard to observe directly: companies announce fabs, not wafer starts, and plans move. Lithography is the one step every advanced wafer repeats on every critical layer, and EUV scanners come from a single supplier that reports shipments each quarter. Because each phase\'s capacity implies a definite fleet of scanners, the two can be reconciled: our modelled fleet must equal what ASML actually shipped. That turns a public, audited unit count into a test of the capacity model, and ASML\'s production limits into a ceiling on how fast new capacity can arrive.</p></section>';
     h += '<section><h2><span>' + (++sn) + '</span>Capacity starts with the cleanroom</h2><p>A fab phase is first a building. Its cleanroom area is fixed when it is built, but how many wafers it can start depends on the node it runs. Each node\'s process flow sets how many tools of each type every thousand wafer starts need, and every tool takes floor space, so</p>' +
       eq(v("C") + "<sub>node</sub> = " + fr(v("A") + "<sub>cleanroom</sub>", "Σ<sub>" + v("k") + "</sub> " + v("n") + "<sub>" + v("k") + "</sub> · " + v("f") + "<sub>" + v("k") + "</sub>")) +
@@ -532,6 +540,40 @@
     h += '<section><h2><span>' + (++sn) + '</span>Focus and the process window</h2><p>Depth of focus shrinks with the square of the aperture:</p>' +
       eq(v("DOF") + " = " + v("k") + "<sub>2</sub> · " + fr(v("λ"), v("NA") + "<sup>2</sup>")) +
       '<p>Moving from 0.33 to 0.55 NA cuts depth of focus by about ' + r1(dofRatio, 1) + '×. The process window is the area of dose and focus over which every feature prints within tolerance. A smaller window needs thinner resists, flatter wafers and tighter dose control, and it is why High-NA is adopted layer by layer rather than wholesale.</p></section>';
+    (function () {
+      var TL = [["Immersion ArF", 193, 1.35, "#dd8123"], ["EUV 0.33 NA", 13.5, 0.33, "#3987e6"], ["High-NA 0.55", 13.5, 0.55, "#90d2ff"]];
+      var K = [0.40, 0.30, 0.25], pitch = function (k, t) { return 2 * k * t[1] / t[2]; }, kOf = function (pt, t) { return (pt / 2) * t[2] / t[1]; };
+      // k1 scale graphic
+      var W = 760, H = 196, x0 = 30, x1 = W - 20, kmin = 0.18, kmax = 0.66, X = function (k) { return x0 + (x1 - x0) * (kmax - k) / (kmax - kmin); };
+      var zones = [[0.66, 0.40, "Comfortable", "rgba(48,209,88,.16)", "#58d68d"], [0.40, 0.30, "Tight", "rgba(255,159,10,.16)", "#ffb347"], [0.30, 0.25, "Extreme", "rgba(255,69,58,.18)", "#ff6b61"], [0.25, 0.18, "Below limit", "url(#hatch)", "#8e8e93"]];
+      var g = '<svg viewBox="0 0 ' + W + " " + H + '" class="kw" role="img" aria-label="k1 process window scale"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#141417"/><line x1="0" y1="0" x2="0" y2="6" stroke="#3a3a40" stroke-width="2"/></pattern></defs>';
+      zones.forEach(function (z) { g += '<rect x="' + X(z[0]) + '" y="34" width="' + (X(z[1]) - X(z[0])) + '" height="44" rx="6" fill="' + z[3] + '"/><text x="' + (X(z[0]) + X(z[1])) / 2 + '" y="26" text-anchor="middle" class="zt" fill="' + z[4] + '">' + z[2] + "</text>"; });
+      [0.6, 0.5, 0.4, 0.3, 0.25, 0.2].forEach(function (k) { g += '<line x1="' + X(k) + '" x2="' + X(k) + '" y1="78" y2="84" stroke="#4a4a50"/><text x="' + X(k) + '" y="96" text-anchor="middle" class="ax">' + k.toFixed(2) + "</text>"; });
+      var mk = [["ArFi, 76 nm pitch", kOf(76, TL[0]), TL[0][3], 0], ["EUV, 32 nm pitch", kOf(32, TL[1]), TL[1][3], 1], ["EUV, 24 nm pitch", kOf(24, TL[1]), TL[1][3], 0], ["High-NA, 24 nm pitch", kOf(24, TL[2]), TL[2][3], 1], ["High-NA, 16 nm pitch", kOf(16, TL[2]), TL[2][3], 0]];
+      mk.sort(function (a, b) { return b[1] - a[1]; });
+      mk.forEach(function (m, r) { var x = X(m[1]), ty = 116 + 17 * r, anc = x > W - 200 ? "end" : "start", tx = anc === "end" ? x - 6 : x + 6;
+        g += '<line x1="' + x + '" x2="' + x + '" y1="62" y2="' + (ty - 4) + '" stroke="' + m[2] + '" stroke-opacity=".55"/><circle cx="' + x + '" cy="56" r="6" fill="' + m[2] + '" stroke="#0b0b0d" stroke-width="2"/>' +
+          '<text x="' + tx + '" y="' + ty + '" text-anchor="' + anc + '" class="ml">' + m[0] + " · <tspan class=\"mv\">" + m[1].toFixed(2) + "</tspan></text>"; });
+      g += "</svg>";
+      var rows = TL.map(function (t) { return "<tr><td><i class=\"sw\" style=\"background:" + t[3] + "\"></i>" + t[0] + "</td>" + K.map(function (k) { return "<td>" + r1(pitch(k, t), 0) + " nm</td>"; }).join("") + "</tr>"; }).join("");
+      // multi-patterning comparison for a 24 nm metal pitch
+      var mp = [["Immersion SAQP", 4, kOf(96, TL[0]), TL[0][3], "one mandrel exposure at 96 nm pitch plus cut and block layers; spacers do the pitch division"],
+        ["EUV double patterning", 2, kOf(48, TL[1]), TL[1][3], "two exposures at 48 nm pitch, each comfortable; overlay between them must hold a few nm"],
+        ["EUV single exposure", 1, kOf(24, TL[1]), TL[1][3], "one pass, but at k1 near 0.30 the window is thin and dose rises to fight stochastics"],
+        ["High-NA single exposure", 1, kOf(24, TL[2]), TL[2][3], "one pass with a comfortable window, at lower throughput and half-field stitching"]];
+      var mx = 4, bars = mp.map(function (m) { var zc = m[2] >= 0.4 ? "#58d68d" : m[2] >= 0.3 ? "#ffb347" : "#ff6b61";
+        return '<div class="mprow"><div class="mpn">' + m[0] + '</div><div class="mpb">' + Array.apply(null, Array(m[1])).map(function () { return '<i style="background:' + m[3] + '"></i>'; }).join("") + '</div><div class="mpk" style="color:' + zc + '">k<sub>1</sub> ' + m[2].toFixed(2) + '</div><div class="mpd">' + m[4] + "</div></div>"; }).join("");
+      h += '<section><h2><span>' + (++sn) + '</span>How hard a layer is: the k<sub>1</sub> window</h2>' +
+        '<p>Rearranging the Rayleigh criterion gives ' + v("k") + '<sub>1</sub> for any pattern on any scanner, and ' + v("k") + '<sub>1</sub> is the best single measure of how much process window a layer has left.</p>' +
+        eq(v("k") + "<sub>1</sub> = " + fr(v("p") + " · " + v("NA"), "2" + v("λ"))) +
+        '<p>Two-beam interference sets a hard floor: no single exposure can print lines and spaces below ' + v("k") + '<sub>1</sub> = 0.25, a pitch of ' + v("λ") + '/(2' + v("NA") + '). Real processes stay well above it. Around <b>0.40</b> a layer has a comfortable window: dose, focus and mask errors can all drift without losing yield, and two-dimensional logic patterns still print. Near <b>0.30</b> the window is tight: only regular one-dimensional gratings with strong off-axis illumination survive, and the mask error factor climbs. Between 0.30 and 0.25 is the extreme zone that only the simplest patterns reach in volume.</p>' +
+        '<div class="kwrap">' + g + "</div>" +
+        '<p class="src">Immersion is expected to reach a minimum pitch of about 76 nm in one exposure, and 0.33 NA EUV is limited to above about 32 nm pitch for two-dimensional patterns and is challenged below 16 nm half-pitch (<a href="https://en.wikipedia.org/wiki/Multiple_patterning" target="_blank" rel="noopener">multiple patterning overview</a>; <a href="https://www.asml.com/en/technology/lithography-principles/rayleigh-criterion" target="_blank" rel="noopener">ASML on the Rayleigh criterion</a>).</p>' +
+        '<table class="mt"><thead><tr><th>Minimum pitch</th><th>Comfortable, ' + v("k") + '<sub>1</sub> 0.40</th><th>Tight, 0.30</th><th>Limit, 0.25</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+        '<h3 class="mh3">Single versus multi-patterning</h3><p>When a layer sits below the comfortable line, a fab either splits it across several exposures or moves it to a finer tool. Take a 24 nm metal pitch, typical of N3 and N2:</p>' +
+        '<div class="mp">' + bars + '<div class="mpl">Each block is one lithography pass on the scanner shown.</div></div>' +
+        '<p>Multi-patterning buys back process window with passes. Every extra exposure adds scanner time, a mask, an etch and deposition loop and an overlay budget between layers, and spacer-based schemes add cut layers on top. Single exposure on a finer tool removes those steps but spends the window it gains on stochastics, which is why tight layers run at higher dose. The tracker counts these choices layer by layer in each node\'s process flow, so a move from immersion quadruple patterning to one EUV pass, or from EUV double patterning to High-NA, shows up directly as fewer immersion passes and more EUV ones.</p></section>';
+    })();
     h += '<section><h2><span>' + (++sn) + '</span>Dose, photons and stochastics</h2><p>An EUV photon carries ' + r1(eEUV, 1) + ' eV against ' + r1(eArF, 1) + ' eV for ArF, so the same dose delivers about ' + r1(eEUV / eArF, 0) + '× fewer photons. The number landing on a pixel of side ' + v("a") + ' is</p>' +
       eq(v("N") + " = " + fr(v("D") + " · " + v("a") + "<sup>2</sup> · " + v("λ"), v("h") + v("c")) + ",&nbsp;&nbsp;&nbsp;" + fr(v("σ"), v("N")) + " = " + fr("1", "√" + v("N"))) +
       '<p>For a 5 nm pixel at 30 mJ/cm² EUV gives about <b>' + r1(n30) + '</b> photons (shot noise ' + r1(100 / Math.sqrt(n30), 1) + '%). Doubling the dose to 60 mJ/cm² gives ' + r1(n60) + ' (' + r1(100 / Math.sqrt(n60), 1) + '%), while ArF at 30 mJ/cm² delivers ' + r1(nArF) + '. ' +
@@ -650,14 +692,14 @@
 
   function disclaimerView() {
     var f = document.createDocumentFragment(), a = el("article", "method legal");
-    a.innerHTML = '<header><div class="kick">Disclaimer</div><h1>What this tracker is, and is not</h1><p class="ab">An independent outlook for fab capacity and lithography tools, built from public information. Not equity research, not an official forecast and not investment advice.</p></header>' +
-      '<section><h2><span>1</span>What this is</h2><p>ProcessWindow Global Fab Tracker is an independent industry tracker. It follows fab capacity and lithography tool installs using public information and first-principles engineering estimates. It is not equity research and not produced by, for or on behalf of a bank, broker, fund or any other financial firm.</p></section>' +
-      '<section><h2><span>2</span>An outlook, not a forecast</h2><p>The figures here are an outlook: our own estimates of fab capacity, measured in wafers, and of scanner units. They are not official forecasts, and they are not guidance, estimates or confirmations from any company named here. We make no estimates of revenue, earnings, margins, share prices or any other financial measure. Where a company has reported a figure, we say so; everything else is our interpretation, and outcomes may differ materially.</p></section>' +
-      '<section><h2><span>3</span>No investment advice</h2><p>Nothing on this site is investment, financial, legal or tax advice, or a recommendation to buy, sell or hold any security. It does not consider any reader\'s circumstances and should not be relied on for investment decisions.</p></section>' +
-      '<section><h2><span>4</span>Sources</h2><p>We use public information only: company reports and presentations, filings, trade and technical publications, conference papers and press reports, together with the calculations described on the <a href="#method">Method</a> page. We do not use material non-public or confidential information.</p></section>' +
-      '<section><h2><span>5</span>Accuracy</h2><p>Public information can be incomplete or wrong, and our estimates involve judgement. We give no warranty as to accuracy or completeness, and we revise figures, including history, as new information appears.</p></section>' +
-      '<section><h2><span>6</span>Independence and liability</h2><p>The tracker is not affiliated with or endorsed by any company it covers; names are trademarks of their owners. To the extent permitted by law, we accept no liability for any loss arising from use of this site.</p></section>' +
-      '<section><h2><span>7</span>Corrections</h2><p>If you think something is wrong, send a correction with a public source and we will review it.</p></section>';
+    a.innerHTML = '<header><div class="kick">Disclaimer</div><h1>About these figures</h1><p class="ab">An independent outlook for fab capacity and lithography tools, built from public information, for general information only.</p></header>' +
+      '<section><h2><span>1</span>About this site</h2><p>ProcessWindow Global Fab Tracker is an independent, non-commercial project that follows semiconductor fab capacity and lithography tool installs. It is provided for general information and educational purposes only.</p></section>' +
+      '<section><h2><span>2</span>Estimates, not forecasts</h2><p>The figures are our own estimates of capacity in wafers and of scanner units, built from public information and the engineering assumptions on the <a href="#method">Method</a> page. They are not official forecasts and do not represent the views, guidance or plans of any company named here. The site contains no financial estimates of any kind. Actual outcomes may differ materially.</p></section>' +
+      '<section><h2><span>3</span>Not advice</h2><p>Nothing here is investment, financial, legal or tax advice, or a recommendation to take any action. Please do not rely on it for investment or business decisions.</p></section>' +
+      '<section><h2><span>4</span>Sources</h2><p>The site uses only publicly available information, such as company reports, filings, technical papers, conference material and press coverage, together with our own calculations.</p></section>' +
+      '<section><h2><span>5</span>Accuracy</h2><p>We aim to be accurate but cannot guarantee it. Public information can be incomplete or wrong, our estimates involve judgement, and figures, including history, are revised as new information appears.</p></section>' +
+      '<section><h2><span>6</span>Independence</h2><p>The site is not affiliated with, sponsored by or endorsed by any company it covers. Company and product names are trademarks of their owners and are used only to identify them. To the extent permitted by law, we accept no liability for any loss arising from use of the site.</p></section>' +
+      '<section><h2><span>7</span>Corrections</h2><p>If you spot something wrong, please send a correction with a public source and we will review it.</p></section>';
     f.appendChild(a); return f;
   }
 
@@ -669,12 +711,12 @@
       var lw = w.toLowerCase();
       if (!isFirst && SMALL[lw] && w === lw) return w;
       if (w !== lw && w !== w[0] + w.slice(1).toLowerCase()) return w; // keep ASML, EUV, kwpm-like mixed
-      if (/^(kwpm|wph|nm|mm)$/i.test(w)) return w;
+      if (/^(kwpm|wph|nm|mm|k)$/i.test(w)) return w;
       return w[0].toUpperCase() + w.slice(1);
     });
   }
   function titleCase(root) {
-    var sel = "h1, h2, .hl, .ct .cn, details.card > summary, .chart .ct, .tile .k, .kick, .node b";
+    var sel = "h1, h2, h3, .hl, .ct .cn, details.card > summary, .chart .ct, .tile .k, .kick, .node b";
     root.querySelectorAll(sel).forEach(function (e) {
       e.childNodes.forEach(function (n) { if (n.nodeType === 3 && n.nodeValue.trim()) n.nodeValue = tc(n.nodeValue); });
       e.querySelectorAll(":scope > .cn").forEach(function (c) { c.textContent = tc(c.textContent); });
