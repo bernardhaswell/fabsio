@@ -327,11 +327,14 @@
       '<p class="fine">Capacity is forecast phase by phase for every fab. Tool installs follow from capacity and are counted when ASML recognises them, so history matches ASML\'s reported units.</p>';
     f.appendChild(sm);
     f.appendChild(chartsBlock());
-    f.appendChild(el("h2", "", "Totals"));
-    f.appendChild(el("div", "note", "Segment totals, then the buckets for fabs not yet tracked. The grand total equals ASML's unit totals."));
+    f.appendChild(el("h2", "", "By segment"));
+    f.appendChild(el("div", "note", "Capacity by segment. Tool installs add up across segments and the untracked buckets to ASML's units."));
     var card = el("div", "card");
     var extra = S.other.map(function (o) { return { name: "+ " + o.name, v: o.v, cls: "rc" }; });
-    var wrap = namedTable(S.rows, { name: "= Total, all fabs", v: g }, extra);
+    // capacity is only meaningful per segment; logic and DRAM wafers are never added together
+    var segRows = S.rows.filter(function (r) { return r.cls === "seg"; });
+    var gt = {}; Object.keys(g).forEach(function (k) { gt[k] = k === "cap" ? g[k].map(function () { return null; }) : g[k]; });
+    var wrap = namedTable(segRows, { name: "= Total tool installs", v: gt }, extra);
     card.appendChild(wrap); f.appendChild(card);
     f.appendChild(el("h2", "", "By company"));
     D.sections.forEach(function (s) {
@@ -392,16 +395,60 @@
     return h + "</tbody></table>";
   }
   function methodView() {
-    var f = document.createDocumentFragment();
-    f.appendChild(el("h2", "", "How the forecast is built"));
-    var p = el("div", "card"); p.style.maxWidth = "880px";
-    var b = function (t) { return "<b style='color:var(--tx)'>" + t + "</b> "; };
-    p.innerHTML = '<div style="padding:18px 22px;line-height:1.65;color:var(--tx2);max-width:820px">' +
-      "<p>" + b("Capacity first.") + "Each fab phase is tracked by quarter: when its first tools arrive, when it reaches volume production, and how its wafer capacity ramps. Node conversions are modelled explicitly, so capacity is never counted twice.</p>" +
-      "<p>" + b("Tools follow capacity.") + "Lithography demand comes from each node's process flow and the throughput of the specific tool generation installed. Every tool is counted individually and assigned to a fab.</p>" +
-      "<p>" + b("Anchored to ASML.") + "History matches ASML's reported shipments. The forecast respects ASML's production capacity, so where demand runs ahead of supply, installs queue.</p>" +
-      "<p>" + b("Coverage.") + "Leading-edge logic and DRAM worldwide, with China shown separately. Installs are counted when ASML recognises revenue.</p></div>";
-    f.appendChild(p);
+    var f = document.createDocumentFragment(), M = D.method;
+    var r1 = function (x, d) { return x.toLocaleString("en-US", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
+    var eqn = 0;
+    function eq(html) { eqn++; return '<div class="eq"><span class="ex">' + html + '</span><span class="en">(' + eqn + ")</span></div>"; }
+    function fr(a, b) { return '<span class="fr"><span>' + a + "</span><span>" + b + "</span></span>"; }
+    var v = function (s) { return "<i>" + s + "</i>"; };
+    // physics constants (public)
+    var hc = 1239.84, k1 = 0.28;
+    var tools = [["ArF immersion", 193, 1.35], ["EUV Low-NA", 13.5, 0.33], ["EUV High-NA", 13.5, 0.55]];
+    var hp = tools.map(function (t) { return k1 * t[1] / t[2]; });
+    var dofRatio = Math.pow(0.55 / 0.33, 2);
+    var eEUV = hc / 13.5, eArF = hc / 193, J = 1.602e-19;
+    var phot = function (dose, px, lam) { return dose * 1e-3 / 1e14 * px * px / ((hc / lam) * J); };
+    var n30 = phot(30, 5, 13.5), n60 = phot(60, 5, 13.5), nArF = phot(30, 5, 193);
+    var a = el("article", "method");
+    var h = '<header><div class="kick">Method</div><h1>From cleanroom to scanner</h1><p class="ab">The tracker forecasts wafer capacity first, phase by phase, then derives the lithography tools each phase needs from first principles. ' +
+      'This page sets out the physics behind those tool counts and works one example through: a TSMC N2 phase.</p></header>';
+    h += '<div class="flow">' + ["Fab phase capacity", "Exposures per wafer", "Scanner passes a day", "Tools by model", "Install quarter", "ASML units"].map(function (s, i) { return "<span>" + s + "</span>" + (i < 5 ? '<b>→</b>' : ""); }).join("") + "</div>";
+    h += '<section><h2><span>1</span>Resolution sets the tool</h2><p>The smallest printable half-pitch follows the Rayleigh criterion, where ' + v("λ") + ' is the wavelength, ' + v("NA") + ' the numerical aperture and ' + v("k") + '<sub>1</sub> a process factor whose practical floor for one exposure is about 0.25 to 0.30.</p>' +
+      eq(v("CD") + " = " + v("k") + "<sub>1</sub> · " + fr(v("λ"), v("NA"))) +
+      '<table class="mt"><thead><tr><th>Scanner</th><th>' + v("λ") + ' (nm)</th><th>' + v("NA") + '</th><th>Half-pitch at ' + v("k") + '<sub>1</sub> = ' + k1 + '</th></tr></thead><tbody>' +
+      tools.map(function (t, i) { return "<tr><td>" + t[0] + "</td><td>" + t[1] + "</td><td>" + t[2] + "</td><td>" + r1(hp[i], 1) + " nm</td></tr>"; }).join("") + "</tbody></table>" +
+      '<p>An N2 metal pitch in the low 20s of nm sits below immersion\'s single-exposure limit, so on immersion it needs self-aligned double or quadruple patterning, which multiplies passes. A single EUV exposure prints it directly. This is why each node\'s EUV and immersion layer counts are taken from the process flow of the WFE model, not assumed.</p></section>';
+    h += '<section><h2><span>2</span>Focus and the process window</h2><p>Depth of focus shrinks with the square of the aperture:</p>' +
+      eq(v("DOF") + " = " + v("k") + "<sub>2</sub> · " + fr(v("λ"), v("NA") + "<sup>2</sup>")) +
+      '<p>Moving from 0.33 to 0.55 NA cuts depth of focus by about ' + r1(dofRatio, 1) + '×. The process window is the area of dose and focus over which every feature prints within tolerance. A smaller window needs thinner resists, flatter wafers and tighter dose control, and it is why High-NA is adopted layer by layer rather than wholesale.</p></section>';
+    h += '<section><h2><span>3</span>Dose, photons and stochastics</h2><p>An EUV photon carries ' + r1(eEUV, 1) + ' eV against ' + r1(eArF, 1) + ' eV for ArF, so the same dose delivers about ' + r1(eEUV / eArF, 0) + '× fewer photons. The number landing on a pixel of side ' + v("a") + ' is</p>' +
+      eq(v("N") + " = " + fr(v("D") + " · " + v("a") + "<sup>2</sup> · " + v("λ"), v("h") + v("c")) + ",&nbsp;&nbsp;&nbsp;" + fr(v("σ"), v("N")) + " = " + fr("1", "√" + v("N"))) +
+      '<p>For a 5 nm pixel at 30 mJ/cm² EUV gives about <b>' + r1(n30) + '</b> photons (shot noise ' + r1(100 / Math.sqrt(n30), 1) + '%). Doubling the dose to 60 mJ/cm² gives ' + r1(n60) + ' (' + r1(100 / Math.sqrt(n60), 1) + '%), while ArF at 30 mJ/cm² delivers ' + r1(nArF) + '. ' +
+      'Shot noise shows up as line-edge roughness, and at the tail as missing or merged contacts. The smaller and more isolated the feature, the fewer photons it collects, so contacts and vias run at higher dose than line-and-space metal, and every shrink pushes dose up.</p>' +
+      '<p>Dose costs time. With source power reaching the wafer as intensity ' + v("I") + ', a wafer of ' + v("n") + ' fields of area ' + v("A") + ' takes</p>' +
+      eq(v("WPH") + " ≈ " + fr("3600", v("t") + "<sub>oh</sub> + " + v("n") + " · (" + v("t") + "<sub>step</sub> + " + fr(v("D") + " · " + v("A"), v("I")) + ")")) +
+      '<p>so a high-dose contact layer runs well below the rated throughput. Rather than model each layer\'s dose, we use effective wafer passes per tool-day measured across a real layer mix, which already includes this effect.</p></section>';
+    if (M) {
+      var pd = M.cap * 1000 * M.euv / M.days, eff = M.wppd_lna * M.avail_lna, t = pd / eff;
+      var spd = M.speed || {}, base = spd["NXE:3800E"] || 220;
+      var rows = Object.keys(spd).map(function (k) { var e = eff * spd[k] / base; return "<tr><td>" + k + "</td><td>" + spd[k] + "</td><td>" + r1(e) + "</td><td>" + r1(pd / e, 1) + "</td><td><b>" + Math.ceil(pd / e - 1e-9) + "</b></td></tr>"; }).join("");
+      var pa = M.cap * 1000 * M.arfi_best / M.days, ps = M.cap * 1000 * M.arfi_std / M.days;
+      var ta = pa / (M.wppd_ab * M.avail_arfi), ts = ps / (M.wppd_as * M.avail_arfi);
+      h += '<section><h2><span>4</span>Worked example: one N2 phase</h2><p>Take a ' + M.cap + ' kwspm N2 phase, one standard TSMC cleanroom at this node. The process flow has <b>' + M.euv + '</b> EUV exposures per wafer. The scanners must deliver</p>' +
+        eq(v("P") + " = " + fr(v("C") + " · " + v("E"), v("d")) + " = " + fr(r1(M.cap * 1000) + " × " + M.euv, M.days) + " = " + r1(pd) + " passes a day") +
+        '<p>Each Low-NA tool manages about ' + r1(M.wppd_lna) + ' effective passes a day across the logic layer mix, available ' + r1(M.avail_lna * 100) + '% of the time once uptime and utilisation are counted. Tools are whole units, so the count rounds up:</p>' +
+        eq(v("T") + " = ⌈" + fr(v("P"), v("W") + " · " + v("α")) + "⌉ = ⌈" + fr(r1(pd), r1(M.wppd_lna) + " × " + M.avail_lna) + "⌉ = ⌈" + r1(t, 1) + "⌉ = " + Math.ceil(t)) +
+        '<p>Faster generations need fewer tools for the same phase. Throughput scales with the model installed:</p>' +
+        '<table class="mt"><thead><tr><th>Model</th><th>WPH</th><th>Effective passes a day</th><th>Tools needed</th><th>Installed</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+        '<p>The same phase also needs immersion for its ' + M.arfi_best + ' critical and ' + M.arfi_std + ' less critical immersion exposures, about ' + r1(ta, 1) + ' and ' + r1(ts, 1) + ' tools, so <b>' + (Math.ceil(ta) + Math.ceil(ts)) + '</b> immersion scanners alongside the EUV fleet.</p></section>';
+    }
+    h += '<section><h2><span>' + (M ? 5 : 4) + '</span>How it is accounted</h2><ul>' +
+      "<li><b>Every tool is placed.</b> Each scanner has a model, an install quarter and a fab phase. History reconciles exactly to ASML's reported units.</li>" +
+      "<li><b>Timing.</b> Tools arrive ahead of volume production and ramp over at most six quarters for a new fab. Installs count when ASML recognises revenue.</li>" +
+      "<li><b>Conversions.</b> When a line moves to a new node, the old capacity drains as the new one fills, so nothing is counted twice.</li>" +
+      "<li><b>Supply.</b> Where demand runs ahead of what ASML can build, installs queue into later quarters rather than being scaled to fit.</li>" +
+      "<li><b>No tuning.</b> When a total looks wrong, capacity, timing or conversions are fixed at the source. Outputs are never scaled to land a number.</li></ul></section>";
+    a.innerHTML = h; f.appendChild(a);
     return f;
   }
 

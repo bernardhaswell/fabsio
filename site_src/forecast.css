@@ -138,3 +138,34 @@ main{max-width:1380px;margin:0 auto}
 .summary p{max-width:980px}
 .card .scroll{overflow-x:auto}
 .card table{margin:0 auto}
+
+.method{max-width:860px;margin:6px auto 40px;color:var(--tx2);font-size:15px;line-height:1.7}
+.method header{margin-bottom:22px}
+.method .kick{color:var(--acc);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.method h1{font-size:34px;font-weight:700;letter-spacing:-.025em;color:var(--tx);margin:6px 0 10px}
+.method .ab{font-size:18px;line-height:1.55;color:var(--tx2);margin:0}
+.method section{border-top:1px solid var(--line);padding-top:20px;margin-top:26px}
+.method h2{font-size:21px;color:var(--tx);margin:0 0 10px;display:flex;align-items:baseline;gap:12px}
+.method h2 span{font-size:13px;color:var(--tx3);font-variant-numeric:tabular-nums;font-weight:500}
+.method p{margin:0 0 12px}
+.method b{color:var(--tx);font-weight:600}
+.method ul{padding-left:18px;margin:0}.method li{margin:0 0 8px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}
+.flow span{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--tx)}
+.flow b{color:var(--tx3);font-weight:400}
+.eq{display:flex;align-items:center;justify-content:center;position:relative;margin:16px 0 18px;padding:14px 48px;background:#0b0b0d;border:1px solid var(--line);border-radius:12px;
+  font-family:"Latin Modern Math","STIX Two Math","Cambria Math","STIX Two Text","Latin Modern Roman","Cambria","Times New Roman",serif;font-size:21px;color:var(--tx);overflow-x:auto}
+.eq i{font-style:italic}
+.eq .en{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--tx3);font-family:inherit}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 4px;font-size:.92em;line-height:1.25}
+.fr>span:first-child{border-bottom:1px solid currentColor;padding:0 4px 1px}
+.fr>span:last-child{padding:1px 4px 0}
+.method sub,.method sup{font-size:.68em}
+table.mt{border-collapse:collapse;width:100%;margin:6px 0 16px;font-size:13.5px}
+table.mt th{text-align:left;color:var(--tx3);font-weight:500;font-size:12px;border-bottom:1px solid var(--line2);padding:6px 10px}
+table.mt td{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--tx2);font-variant-numeric:tabular-nums}
+table.mt td:first-child{color:var(--tx)}
+@media (max-width:700px){.method h1{font-size:26px}.eq{font-size:16px;padding:12px 36px 12px 14px;justify-content:flex-start}}
+
+.method table.mt th,.method table.mt td{text-align:left;width:auto;min-width:0;max-width:none;position:static;background:none}
+.method table.mt td:not(:first-child),.method table.mt th:not(:first-child){text-align:right}

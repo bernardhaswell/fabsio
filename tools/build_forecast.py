@@ -319,9 +319,46 @@ def build(exports, reg_dir):
     }
     asml_units = build_asml(exports, phases, buckets, annual)
     return {
+        "method": build_method(),
         "asml_units": asml_units,
         "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "years": YEARS, "sections": sections, "summary": summary,
+    }
+
+
+def build_method():
+    """Inputs for the method page's worked N2 example, read from the engine's assumptions (none if absent)."""
+    try:
+        import yaml
+        a2 = yaml.safe_load(open(os.path.join(ROOT, "assumptions", "engine_v2.yaml")))
+        a3 = yaml.safe_load(open(os.path.join(ROOT, "assumptions", "engine_v3.yaml")))
+        exp = {r["node"]: r for r in read_csv(os.path.join(ROOT, "assumptions", "wfe_litho_exposures.csv"))}
+    except Exception:
+        return None
+    n2 = exp.get("TSMC N2")
+    if not n2:
+        return None
+
+    def at(path, year):
+        best = None
+        for y, v in sorted(path.items()):
+            if int(y) <= year:
+                best = v
+        return best
+
+    speed = a3.get("euv_model_speed", {}).get("lna", {}).get("speed") or {}
+    for blk in a3.values():
+        if isinstance(blk, dict):
+            for v in blk.values():
+                if isinstance(v, dict) and isinstance(v.get("speed"), dict) and "NXE:3800E" in v["speed"]:
+                    speed = v["speed"]
+    up = a2["uptime"]
+    return {
+        "cap": 25, "days": a2["days_per_month"],
+        "euv": int(n2["euv_exposures"]), "arfi_best": int(n2["arfi_best_exposures"]), "arfi_std": int(n2["arfi_std_exposures"]),
+        "wppd_lna": at(a2["wppd"]["euv_lna"]["logic"], 2026), "avail_lna": up["euv_lna"],
+        "wppd_ab": at(a2["wppd"]["arfi_best"]["all"], 2026), "wppd_as": at(a2["wppd"]["arfi_std"]["all"], 2026), "avail_arfi": up["arfi_best"],
+        "speed": {k: speed[k] for k in ("NXE:3800E", "NXE:3800F", "NXE:4200G") if k in speed},
     }
 
 
