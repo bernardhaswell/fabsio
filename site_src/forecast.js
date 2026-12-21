@@ -324,7 +324,7 @@
       '<p>EUV installs climb from <b>' + u(g.euv[0]) + '</b> in 2025 to <b>' + u(g.euv[3]) + '</b> in 2028 and peak at <b>' + u(g.euv[pk]) + '</b> in ' + Y[pk] +
       ', with High-NA reaching ' + u(g.hna[5]) + ' tools in 2030. Immersion is limited by ASML supply: ' + u(g.arfi[2]) + ' in 2027, ' + u(g.arfi[3]) +
       ' in 2028 and ' + u(g.arfi[5]) + ' by 2030, with China taking a large share.</p>' +
-      '<p class="why"><b>Why scanners?</b> Chipmakers say little about their real capacity, but every leading-edge wafer has to pass through a lithography scanner many times, and ASML is the only maker of EUV tools and reports the units it ships every quarter. Each phase\'s capacity implies a definite number of scanners, so ASML\'s counts act as an audited check on the logic and DRAM forecast. If the fabs we model would need more tools than ASML shipped, capacity is overstated; if fewer, something is missing. Looking ahead, ASML\'s build limits and guidance bound how fast capacity can arrive.</p>';
+      '<div class="why"><div class="lbl">Why scanners</div><p>Capacity is the forecast; scanners are the evidence. Every leading-edge wafer returns to lithography on each critical layer, and ASML, the sole supplier of EUV, reports its shipments every quarter. A fab\'s capacity fixes the scanners it needs, so the two must reconcile: ASML\'s units test the capacity record, and its build limits bound the outlook.</p></div>';
     f.appendChild(sm);
     f.appendChild(chartsBlock());
     f.appendChild(el("h2", "", "By segment"));
@@ -445,6 +445,41 @@
       eq(v("I") + "<sub>wafer</sub> = " + v("I") + "<sub>0</sub> · " + v("T") + "<sup>2</sup>,&nbsp;&nbsp;&nbsp;" + v("T") + " = 0.90 ⇒ " + v("T") + "<sup>2</sup> = 0.81") +
       '<p>At about 90% transmission a fifth of the light is lost, which lengthens the dose term above. Logic fabs, with large dies where one particle can kill a chip, mostly run pellicles. DRAM, with small repeating dies and redundancy, mostly does not, which is one reason DRAM gets more passes a tool-day than logic. Newer carbon-nanotube pellicles transmit well above 90% and narrow that gap.</p>' +
       '<p>Rather than model each layer\'s dose and pellicle use, we use effective wafer passes per tool-day measured across a real layer mix, set separately for logic and DRAM, which already includes these effects.</p></section>';
+    // ASML scanner roadmap (public: ASML at SPIE EUVL 2026; earlier models from ASML product pages)
+    var RM = [
+      { p: "NXE", m: "NXE:3400C", y: 2019, w: 170, d: "20", mmo: "≤1.5", st: "Installed base" },
+      { p: "NXE", m: "NXE:3600D", y: 2021, w: 160, d: "30", mmo: "≤1.1", st: "Installed base" },
+      { p: "NXE", m: "NXE:3800E", y: 2024, w: 220, d: "30", mmo: "≤0.9", st: "Shipping" },
+      { p: "NXE", m: "NXE:3800F", y: 2027, w: 260, d: "30", mmo: "≤0.9", st: "In development" },
+      { p: "NXE", m: "NXE:4200G", y: 2029, w: 300, d: "30", mmo: "≤0.8", st: "Roadmap" },
+      { p: "NXE", m: "NXE:4200H", y: 2031, w: 330, d: "30", mmo: "≤0.7", st: "Roadmap" },
+      { p: "EXE", m: "EXE:5200B", y: 2025, w: 175, d: "50", mmo: "≤0.8", st: "Shipping" },
+      { p: "EXE", m: "EXE:5200C", y: 2027, w: 190, d: "50", mmo: "≤0.8", st: "Roadmap" },
+      { p: "EXE", m: "EXE:5200D", y: 2029, w: 195, d: "50", mmo: "≤0.8", st: "Roadmap" },
+      { p: "EXE", m: "EXE:5400E", y: 2031, w: 210, d: "50", mmo: "<0.7", st: "Roadmap, CNT pellicle" }];
+    function roadmapChart() {
+      var W = 760, H = 300, L = 44, R = 90, T = 18, B = 28, pw = W - L - R, ph = H - T - B, y0 = 2019, y1 = 2032, w0 = 100, w1 = 350;
+      var X = function (y) { return L + pw * (y - y0) / (y1 - y0); }, Yv = function (w) { return T + ph - ph * (w - w0) / (w1 - w0); };
+      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="cv rm" role="img" aria-label="ASML EUV scanner throughput by model and year">';
+      for (var w = 100; w <= 350; w += 50) o += '<line class="' + (w === 100 ? "bl" : "gl") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yv(w) + '" y2="' + Yv(w) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (Yv(w) + 3.5) + '" text-anchor="end">' + w + "</text>";
+      for (var y = 2019; y <= 2031; y += 2) o += '<text class="ax" x="' + X(y) + '" y="' + (H - 8) + '" text-anchor="middle">' + y + "</text>";
+      [["NXE", "#2a71e5", "Low-NA (NXE), 30 mJ/cm²"], ["EXE", "#dd8123", "High-NA (EXE), 50 mJ/cm²"]].forEach(function (g) {
+        var pts = RM.filter(function (r) { return r.p === g[0]; });
+        o += '<polyline fill="none" stroke="' + g[1] + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + pts.map(function (r) { return X(r.y) + "," + Yv(r.w); }).join(" ") + '"/>';
+        pts.forEach(function (r, i) {
+          o += '<circle cx="' + X(r.y) + '" cy="' + Yv(r.w) + '" r="4.5" fill="' + g[1] + '" stroke="#111113" stroke-width="2"><title>' + r.m + ": " + r.w + " WpH at " + r.d + " mJ/cm², MMO " + r.mmo + " nm</title></circle>";
+          o += '<text class="vl" x="' + X(r.y) + '" y="' + (Yv(r.w) + (g[0] === "EXE" ? 16 : -9)) + '" text-anchor="middle">' + r.m.split(":")[1] + "</text>";
+        });
+        var last = pts[pts.length - 1];
+        o += '<text class="ax" x="' + (X(last.y) + 10) + '" y="' + (Yv(last.w) + 3.5) + '">' + (g[0] === "NXE" ? "Low-NA" : "High-NA") + "</text>";
+      });
+      return o + "</svg>";
+    }
+    h += '<section><h2><span>' + (++sn) + '</span>The scanner roadmap</h2><p>Throughput is the lever that turns passes into tools. ASML\'s roadmap raises Low-NA output by roughly half again between the 3800E and the 4200H, while tightening matched-machine overlay (MMO), the overlay error between two different scanners exposing successive layers of the same wafer. High-NA throughput is quoted at a higher dose and rises more slowly.</p>' +
+      '<div class="chart" style="margin:6px 0 14px"><div class="ct">Rated throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#2a71e5"></i>Low-NA (NXE), at 30 mJ/cm²</span><span><i style="background:#dd8123"></i>High-NA (EXE), at 50 mJ/cm²</span></div>' + roadmapChart() + "</div>" +
+      '<table class="mt"><thead><tr><th>Model</th><th>NA</th><th>Resolution</th><th>Throughput</th><th>MMO</th><th>Status</th></tr></thead><tbody>' +
+      RM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + (r.p === "NXE" ? "0.33" : "0.55") + "</td><td>" + (r.p === "NXE" ? "13 nm" : "8 nm") + "</td><td>" + r.w + " WpH @ " + r.d + " mJ/cm²</td><td>" + r.mmo + " nm</td><td>" + r.st + "</td></tr>"; }).join("") + "</tbody></table>" +
+      '<p>Two points matter for the forecast. First, a fab\'s scanner count depends on which generation it installs, so every tool is assigned its exact model by install date and sized at that model\'s speed. Second, rated throughput assumes a fixed dose, and in High-NA\'s case the EXE:5400E figure includes a 95% transmissive carbon-nanotube pellicle; real layer mixes run below rated speed, which the effective passes a day capture. Beyond 2032 ASML plans a high-productivity Low-NA platform (NXE:4600) at 400 WpH or more.</p></section>';
     if (M) {
       var pd = M.cap * 1000 * M.euv / M.days, eff = M.wppd_lna * M.avail_lna, t = pd / eff;
       var spd = M.speed || {}, base = spd["NXE:3800E"] || 220;
@@ -463,7 +498,7 @@
     }
     h += '<section><h2><span>' + (++sn) + '</span>The moving parts</h2><p>A tool count is the product of many inputs, and each is tracked separately so that any number can be traced to its source:</p><div class="parts">' +
       [["Cleanroom", "area per phase, fixed when built"], ["Node", "sets tools per kwspm and so capacity per area"], ["Process flow", "exposures by type, multi-patterning in full"],
-       ["Ramp", "first tool to volume, at most six quarters for a new fab"], ["Conversions", "old node drains as the new one fills"], ["Scanner model", "throughput of the generation actually installed"],
+       ["Ramp", "first tool to volume, at most six quarters for a new fab"], ["Conversions", "old node drains as the new one fills"], ["Scanner model", "throughput and overlay of the generation actually installed"],
        ["Availability", "uptime and utilisation by tool type and year"], ["Dose and pellicles", "layer mix and pellicle loss, inside the effective passes a day"], ["Recognition", "installs dated when ASML books the revenue"],
        ["Supply", "ASML build limits; excess demand queues"], ["Export rules", "which models China can buy, and their speed"], ["History", "every past tool placed and matched to ASML"]]
       .map(function (x) { return "<div><b>" + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("") + "</div></section>";

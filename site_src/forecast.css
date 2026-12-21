@@ -175,4 +175,6 @@ table.mt td:first-child{color:var(--tx)}
 .parts b{display:block;color:var(--tx);font-size:13.5px;margin-bottom:2px}
 .parts span{color:var(--tx3)}
 
-.summary p.why{color:var(--tx2);font-size:13.5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:10px}
+.summary .why{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;max-width:980px}
+.summary .why .lbl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);margin-bottom:4px}
+.summary .why p{color:var(--tx2);font-size:13.5px;line-height:1.6;margin:0}
