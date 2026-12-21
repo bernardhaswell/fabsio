@@ -6,7 +6,7 @@ Tables, per section (advanced logic ex-China, DRAM ex-China, China logic, China 
          per node family, a node recap block and the company total.
   dram:  one table per vendor, fab-phase rows in fab order, then two recap blocks (by node and by
          fab) and the vendor total.
-Each row carries five metrics for 2025-2030: year-end capacity (kwspm), EUV installs (all),
+Each row carries five metrics for 2025-2030: year-end capacity (kwpm), EUV installs (all),
 EUV Low-NA, EUV High-NA and ArFi installs (ASML revenue-recognition basis).
 
 Reads only the model exports and the registry; the data is inlined into the page. Standard
@@ -129,7 +129,7 @@ def load_phases(path):
         s = r.get("series", "")
         if s.startswith("arfi"):
             k = "arfi"
-        elif s == "capacity_kwspm":
+        elif s == "capacity_kwpm":
             k = "cap"
         elif s == "euv_lna":
             k = "lna"

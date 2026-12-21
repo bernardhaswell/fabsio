@@ -2,7 +2,7 @@
   "use strict";
   var D = window.FC, Y = D.years;
   var MET = [
-    { k: "cap", n: "Capacity", band: "Capacity · kwspm year-end" },
+    { k: "cap", n: "Capacity", band: "Capacity · kwpm year-end" },
     { k: "euv", n: "EUV all", band: "EUV installs · all" },
     { k: "lna", n: "Low-NA", band: "EUV Low-NA" },
     { k: "hna", n: "High-NA", band: "EUV High-NA" },
@@ -282,9 +282,9 @@
     secs.forEach(function (s) { s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var k = grp(s, tb.company); gmax[k] = Math.max(gmax[k] || 0, Math.max.apply(null, tb.total.cap)); }); });
     secs.forEach(function (s) {
       f.appendChild(el("h2", "", (s.id === "logic" ? "Logic" : "DRAM") + " capacity by node, ex-China"));
-      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwspm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwspm, newest node on top and lightest. Each node keeps the same shade in every chart, and all three share one scale."));
+      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwpm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwpm, newest node on top and lightest. Each node keeps the same shade in every chart, and all three share one scale."));
       var g = el("div", "charts");
-      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = tone(nodeSeries(tb), s.id === "dram" ? 290 : 255); if (ser.length) g.appendChild(stackChart(tb.company, "kwspm", ser, "kwspm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
+      s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = tone(nodeSeries(tb), s.id === "dram" ? 290 : 255); if (ser.length) g.appendChild(stackChart(tb.company, "kwpm", ser, "kwpm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
       f.appendChild(g);
     });
     f.appendChild(el("h2", "", "Tool installs"));
@@ -335,8 +335,8 @@
     hero.innerHTML =
       '<div class="hl">Leading-edge capacity outside China roughly doubles by 2030.<span>Scanner demand follows, and immersion runs into ASML\'s ceiling.</span></div>' +
       '<div class="tiles">' +
-      [["Logic capacity", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwspm, end-2025 to end-2030 · " + mult(dl) + " · TSMC " + n0(ts[5]), spark(dl, "#2a71e5")],
-       ["DRAM capacity", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwspm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6")],
+      [["Logic capacity", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwpm, end-2025 to end-2030 · " + mult(dl) + " · TSMC " + n0(ts[5]), spark(dl, "#2a71e5")],
+       ["DRAM capacity", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwpm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6")],
        ["EUV installs", u(g.euv[0]) + "<em>→</em>" + u(g.euv[pk]), "units a year, peak in " + Y[pk] + " · High-NA " + u(g.hna[5]) + " in 2030", spark(g.euv, "#2a71e5", "bar")],
        ["Immersion installs", u(g.arfi[0]) + "<em>→</em>" + u(g.arfi[5]), "units a year · held to ASML supply from 2027", spark(g.arfi, "#dd8123", "bar")]]
         .map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") +
@@ -442,7 +442,7 @@
     h += '<section><h2><span>' + (++sn) + '</span>Why scanners anchor the forecast</h2><p>The tracker is a capacity forecast for leading-edge logic and DRAM. Capacity is hard to observe directly: companies announce fabs, not wafer starts, and plans move. Lithography is the one step every advanced wafer repeats on every critical layer, and EUV scanners come from a single supplier that reports shipments each quarter. Because each phase\'s capacity implies a definite fleet of scanners, the two can be reconciled: our modelled fleet must equal what ASML actually shipped. That turns a public, audited unit count into a test of the capacity model, and ASML\'s production limits into a ceiling on how fast new capacity can arrive.</p></section>';
     h += '<section><h2><span>' + (++sn) + '</span>Capacity starts with the cleanroom</h2><p>A fab phase is first a building. Its cleanroom area is fixed when it is built, but how many wafers it can start depends on the node it runs. Each node\'s process flow sets how many tools of each type every thousand wafer starts need, and every tool takes floor space, so</p>' +
       eq(v("C") + "<sub>node</sub> = " + fr(v("A") + "<sub>cleanroom</sub>", "Σ<sub>" + v("k") + "</sub> " + v("n") + "<sub>" + v("k") + "</sub> · " + v("f") + "<sub>" + v("k") + "</sub>")) +
-      '<p>where ' + v("n") + '<sub>' + v("k") + '</sub> is the count of tool type ' + v("k") + ' per kwspm and ' + v("f") + '<sub>' + v("k") + '</sub> its footprint. Newer nodes have longer flows, with more deposition, etch and lithography steps per wafer, so the same building holds less capacity at each shrink. A phase announced at a given size is therefore sized for its node: a cleanroom converted from an older node to a newer one loses wafer starts, even with no change in floor space.</p>' +
+      '<p>where ' + v("n") + '<sub>' + v("k") + '</sub> is the count of tool type ' + v("k") + ' per kwpm and ' + v("f") + '<sub>' + v("k") + '</sub> its footprint. Newer nodes have longer flows, with more deposition, etch and lithography steps per wafer, so the same building holds less capacity at each shrink. A phase announced at a given size is therefore sized for its node: a cleanroom converted from an older node to a newer one loses wafer starts, even with no change in floor space.</p>' +
       '<p>Capacity then ramps from the first tool to volume production along a phase-specific curve. Conversions drain the old node as the new one fills, and late or unannounced phases are added where a company\'s stated plans need more space than its announced fabs provide.</p></section>';
     h += '<section><h2><span>' + (++sn) + '</span>Process flow modelling</h2><p>Tool demand is built bottom-up from each node\'s process flow, taken from our wafer fab equipment model. For every logic and DRAM node it counts lithography exposures by type: Low-NA EUV, High-NA EUV, critical and less critical immersion, dry ArF, KrF and i-line. Multi-patterning is counted in full, so a self-aligned quadruple-patterned layer contributes all of its passes. The same flow drives the deposition, etch and other tool counts behind the cleanroom sizing above.</p>' +
       '<p>Each node keeps one set of counts across every company that runs it, adjusted only where a company\'s flow is known to differ. That keeps tool intensity consistent from node to node, so a change in tool demand always traces back to a change in capacity, timing or node mix.</p></section>';
@@ -540,7 +540,7 @@
       var rows = Object.keys(spd).map(function (k) { var e = eff * spd[k] / base; return "<tr><td>" + k + "</td><td>" + spd[k] + "</td><td>" + r1(e) + "</td><td>" + r1(pd / e, 1) + "</td><td><b>" + Math.ceil(pd / e - 1e-9) + "</b></td></tr>"; }).join("");
       var pa = M.cap * 1000 * M.arfi_best / M.days, ps = M.cap * 1000 * M.arfi_std / M.days;
       var ta = pa / (M.wppd_ab * M.avail_arfi), ts = ps / (M.wppd_as * M.avail_arfi);
-      h += '<section><h2><span>' + (++sn) + '</span>Worked example: one N2 phase</h2><p>Take a ' + M.cap + ' kwspm N2 phase, one standard TSMC cleanroom at this node. The process flow has <b>' + M.euv + '</b> EUV exposures per wafer. The scanners must deliver</p>' +
+      h += '<section><h2><span>' + (++sn) + '</span>Worked example: one N2 phase</h2><p>Take a ' + M.cap + ' kwpm N2 phase, one standard TSMC cleanroom at this node. The process flow has <b>' + M.euv + '</b> EUV exposures per wafer. The scanners must deliver</p>' +
         eq(v("P") + " = " + fr(v("C") + " · " + v("E"), v("d")) + " = " + fr(r1(M.cap * 1000) + " × " + M.euv, M.days) + " = " + r1(pd) + " passes a day") +
         '<p>Each Low-NA tool manages about ' + r1(M.wppd_lna) + ' effective passes a day across the logic layer mix, available ' + r1(M.avail_lna * 100) + '% of the time once uptime and utilisation are counted. Tools are whole units, so the count rounds up:</p>' +
         eq(v("T") + " = ⌈" + fr(v("P"), v("W") + " · " + v("α")) + "⌉ = ⌈" + fr(r1(pd), r1(M.wppd_lna) + " × " + M.avail_lna) + "⌉ = ⌈" + r1(t, 1) + "⌉ = " + Math.ceil(t)) +
@@ -551,7 +551,7 @@
         '<p>so <b>' + (Math.ceil(ta) + Math.ceil(ts)) + '</b> immersion scanners sit alongside the EUV fleet. Fractions never appear in the forecast: a phase that needs 8.1 tools gets 9.</p></section>';
     }
     h += '<section><h2><span>' + (++sn) + '</span>The moving parts</h2><p>A tool count is the product of many inputs, and each is tracked separately so that any number can be traced to its source:</p><div class="parts">' +
-      [["Cleanroom", "area per phase, fixed when built"], ["Node", "sets tools per kwspm and so capacity per area"], ["Process flow", "exposures by type, multi-patterning in full"],
+      [["Cleanroom", "area per phase, fixed when built"], ["Node", "sets tools per kwpm and so capacity per area"], ["Process flow", "exposures by type, multi-patterning in full"],
        ["Ramp", "first tool to volume, at most six quarters for a new fab"], ["Conversions", "old node drains as the new one fills"], ["Scanner model", "throughput and overlay of the generation actually installed"],
        ["Availability", "uptime and utilisation by tool type and year"], ["Dose and pellicles", "layer mix and pellicle loss, inside the effective passes a day"], ["Recognition", "installs dated when ASML books the revenue"],
        ["Supply", "ASML build limits; excess demand queues"], ["Export rules", "China limited to licensed NXT:1980i and 1970i, at their speeds"], ["History", "every past tool placed and matched to ASML"]]
