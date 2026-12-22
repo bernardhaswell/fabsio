@@ -426,3 +426,6 @@ table.one.u{width:100%}
   .charts,.charts.two,.charts.one{grid-template-columns:1fr}
   .upd{grid-template-columns:1fr}
 }
+
+.mt td small{white-space:normal;display:inline-block;max-width:210px}
+@media (max-width:600px){.mt td small{max-width:84px}}

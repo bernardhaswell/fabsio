@@ -334,7 +334,7 @@ def build(exports, reg_dir):
     return {
         "method": build_method(),
         "asml_units": asml_units,
-        "history": build_history(exports),
+        "history": build_history(exports), "arfi_split": build_arfi_split(exports),
         "changes": build_changes(reg_dir),
         "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "years": YEARS, "sections": sections, "summary": summary,
@@ -467,6 +467,19 @@ def build_history(exports):
     get = lambda t: [round(float(rows[t].get(str(y)) or 0), 1) if t in rows else 0 for y in years]
     return {"years": years, "lna": get("EUV Low-NA"), "hna": get("EUV High-NA"), "arfi": get("ArFi"),
             "reported_to": "3Q26"}
+
+
+def build_arfi_split(exports):
+    """Reported immersion units by year (2020 on) for EUV customers, China and other fabs, with each group's models."""
+    out = {}
+    for r in read_csv(os.path.join(exports, "v3_arfi_tool_register.csv")):
+        y = 2000 + int(r["install_quarter"][-2:])
+        if y > 2025:
+            continue
+        g = "cn" if r["china"] else "oth" if r["company"].startswith("Other fabs") else "euv"
+        m = out.setdefault(y, {}).setdefault(g, {})
+        m[r["model"]] = m.get(r["model"], 0) + 1
+    return [{"y": y, **{g: sorted(out[y].get(g, {}).items(), key=lambda kv: -kv[1]) for g in ("euv", "cn", "oth")}} for y in sorted(out)]
 
 
 def build_changes(registry):
