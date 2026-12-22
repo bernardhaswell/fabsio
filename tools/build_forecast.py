@@ -359,7 +359,7 @@ def build_method():
         "cap": 25, "days": a2["days_per_month"],
         "euv": int(n2["euv_exposures"]), "arfi_best": int(n2["arfi_best_exposures"]), "arfi_std": int(n2["arfi_std_exposures"]),
         "wppd_lna": at(a2["wppd"]["euv_lna"]["logic"], 2026), "avail_lna": up["euv_lna"],
-        "wppd_ab": at(a2["wppd"]["arfi_best"]["all"], 2026), "wppd_as": at(a2["wppd"]["arfi_std"]["all"], 2026), "avail_arfi": up["arfi_best"],
+        "wppd_ab": at(a2["wppd"]["arfi_best"]["all"], 2026), "wppd_as": at(a2["wppd"]["arfi_std"]["all"], 2026), "avail_arfi": at(a3["arfi_uptime_from"], 2027),
         "speed": {k: speed[k] for k in ("NXE:3800E", "NXE:3800F", "NXE:4200G") if k in speed},
         "wfe": wfe_snippets(),
     }
