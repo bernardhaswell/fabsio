@@ -429,7 +429,7 @@ def build_asml(exports, phases, buckets, annual):
     for r in read_csv(os.path.join(exports, "v3_euv_tool_register.csv")):
         i = yidx(r["install_quarter"])
         if i is not None:
-            euv.append((r["company"] or "Not yet placed", r["model"], i))
+            euv.append((r["company"] or r["phase_id"].replace("bucket:", ""), r["model"], i))
     euv_tab = table(euv, {}, pref, [])
 
     arfi = []
