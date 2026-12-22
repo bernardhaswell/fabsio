@@ -189,6 +189,17 @@ def starts_in_view(p):
     return bool(p["first_tool"]) and p["first_tool"][2:].isdigit() and YEARS[-1] - 1 < 2000 + int(p["first_tool"][2:]) <= YEARS[-1]
 
 
+def buyer_of(pid):
+    """Buyer label of a China phase, by the longest matching prefix in assumptions/china/buyer_status.csv."""
+    if BUYERS is None:
+        globals()["BUYERS"] = read_csv(os.path.join(ROOT, "assumptions", "china", "buyer_status.csv"))
+    hit = [b for b in BUYERS if pid.startswith(b["phase_prefix"])]
+    return max(hit, key=lambda b: len(b["phase_prefix"]))["buyer"] if hit else ""
+
+
+BUYERS = None
+
+
 def row_out(p, reg, cr):
     g = reg.get(p["id"], {})
     loc = ", ".join(x for x in (g.get("city", ""), g.get("country", "")) if x and x != "TBA")
@@ -200,6 +211,8 @@ def row_out(p, reg, cr):
         "fab": fab, "loc": loc, "phase": p["phase"], "node": p["node"],
         "status": g.get("status", ""), "ft": p["first_tool"], "hvm": p["hvm"],
         "cr": c.get("cr_sqft") or c.get("cleanroom_sqft") or "",
+        "buyer": "Tool buyer not disclosed" if g.get("_china") and any(p["v"]["arfi"])
+                 and buyer_of(p["id"]) == "Buyer not disclosed" else "",
         "v": rnd(p["v"]),
     }
 

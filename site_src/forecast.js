@@ -112,7 +112,7 @@
         LEFT_LOGIC.forEach(function (c, i) {
           var v = r[c[0]] || "";
           if (c[0] === "fab" && /unannounced/i.test(v)) v = esc(v) + '<span class="tag">est.</span>'; else v = esc(v);
-          if (c[0] === "fab") v += '<span class="ph">' + [r.phase, r.loc, r.status].filter(Boolean).map(esc).join(" · ") + "</span>";
+          if (c[0] === "fab") v += '<span class="ph">' + [r.phase, r.loc, r.status].filter(Boolean).map(esc).join(" · ") + "</span>" + (r.buyer ? '<span class="ph">' + esc(r.buyer) + "</span>" : "");
           if (c[0] === "hvm") v = '<span class="ft">' + esc(r.ft || "–") + "</span> → " + esc(r.hvm || "–");
           if (c[0] === "node") v = esc(r.node);
           tr.appendChild(el("td", "l " + c[2] + (i === 0 ? " stick" : ""), v));
@@ -710,6 +710,7 @@
       '<p><b>Overlay is the control line.</b> Export rules use single-machine overlay, because it decides whether a tool can multi-pattern at advanced nodes. The Netherlands has required a licence for the NXT:2000i and later (1.5 nm or tighter) since September 2023, and for the NXT:1970i and 1980i since September 2024. US rules from October 2023 also cover tools between 1.5 and 2.4 nm at advanced fabs. The NXT:1965Ci falls outside the rules but is no longer sold new. In practice, nothing newer than the NXT:1980i has reached China since the end of 2023.</p>' +
       (function () { var fc = fleetChart(); return '<div class="chart" style="margin:6px 0 14px"><div class="ct">China\'s immersion fleet by model<span class="cs">scanners at Chinese-owned fabs, year end</span></div><div class="lg">' + fc.lg + "</div>" + fc.svg + "</div>"; })() +
       '<p class="src">Source: <a href="https://techstatecraft.org/duv/">Center for Technology &amp; Statecraft</a> estimates; excludes foreign-owned fabs in China. The six NXT:2100i are attributed to CXMT.</p>' +
+      '<p><b>Who buys the tools.</b> Each tool is shown at the fab whose capacity needs it, which does not mean ASML sold it to that fab. Where the fab\'s owner is on the US Entity List, or no owner is known, the row says the tool buyer is not disclosed. Dutch exports sit outside the US list\'s foreign-product rule, so sales to those fabs depend on Dutch licences, which are not public. SMIC\'s SN1 and SN2 tools are dated to 2021 to 2023, because it is reported to have <a href="https://www.csis.org/analysis/deepseek-huawei-export-controls-and-future-us-china-ai-race">stockpiled scanners</a> before the Dutch rules. The exact quarters are our estimate.</p>' +
       '<p><b>How models are assigned.</b> ASML reports immersion units, not models. For 2019 to 2023, China\'s units and models follow the Center for Technology &amp; Statecraft counts. Every other split up to 3Q26 is our own estimate. Fabs outside China move from the NXT:2000i to the 2050i, 2100i and 2150i. From 2024 China takes the 1980 series, moving from the Di (275 wafers an hour) to the Fi (330) by mid-2026. No published count splits China\'s tools between the two, and the Fi\'s licence status is not confirmed.</p>' +
       (function () {
         var cell = function (l) { var n = l.reduce(function (a, m) { return a + m[1]; }, 0); return "<td><b>" + n + "</b><br><small>" + l.map(function (m) { return m[1] + " " + m[0].replace("NXT:", ""); }).join(", ") + "</small></td>"; };
