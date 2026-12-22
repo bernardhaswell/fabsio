@@ -408,7 +408,7 @@
     var dl = sec.logic.cap, dd = sec.dram.cap.map(function (v, j) { return v + sec["cn-dram"].cap[j]; });
     var hero = el("div", "hero");
     hero.innerHTML =
-      '<div class="hl">Advanced Logic, DRAM and the Lithography Behind Them<span>Wafer capacity, EUV and immersion installs, fab by fab. Logic is outside China, DRAM is worldwide.</span></div>' +
+      '<div class="hl">Inside Advanced Logic and DRAM Fabs<span>Tracking wafer capacity, EUV, and immersion tools—fab by fab. Worldwide for DRAM; outside China for logic.</span></div>' +
       '<div class="tiles">' +
       [["Advanced logic, outside China", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwpm, end-2025 to end-2030 · " + mult(dl), spark(dl, "#2a71e5", "line", "cap")],
        ["DRAM, worldwide", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwpm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6", "line", "cap")],
