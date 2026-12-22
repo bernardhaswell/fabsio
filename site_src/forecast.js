@@ -660,7 +660,7 @@
     var IMC = [{ m: "NXT:1970i", w: 250, smo: "–", mmo: "3.5", st: "No longer offered", cn: "Dutch licence" },
       { m: "NXT:1980Di", w: 275, smo: "1.6", mmo: "2.5", st: "Older platform", cn: "Dutch licence" },
       { m: "NXT:1980Ei", w: 295, smo: "–", mmo: "2.5", st: "Older platform", cn: "Dutch licence" },
-      { m: "NXT:1980Fi", w: 330, smo: "–", mmo: "2.5", st: "Shipping since 2023", cn: "Assumed licensable" }];
+      { m: "NXT:1980Fi", w: 330, smo: "–", mmo: "2.5", st: "Shipping since 2023", cn: "Not confirmed" }];
     // Chinese-owned fabs' immersion fleet by model, cumulative year-end units (Center for Technology & Statecraft)
     function fleetChart() {
       var Y = ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "1Q26"];
@@ -684,13 +684,13 @@
     function imChart() {
       var W = 760, H = 260, L = 44, R = 150, T = 18, B = 28, pw = W - L - R, ph = H - T - B, y0 = 2018, y1 = 2030, w0 = 200, w1 = 350;
       var X = function (y) { return L + pw * (y - y0) / (y1 - y0); }, Yv = function (w) { return T + ph - ph * (w - w0) / (w1 - w0); };
-      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="cv rm" role="img" aria-label="ASML immersion scanner throughput by model, with the fastest model China can buy">';
+      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="cv rm" role="img" aria-label="ASML immersion scanner throughput by model, with the model China is assumed to buy">';
       for (var w = 200; w <= 350; w += 50) o += '<line class="' + (w === 200 ? "bl" : "gl") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yv(w) + '" y2="' + Yv(w) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (Yv(w) + 3.5) + '" text-anchor="end">' + w + "</text>";
       for (var y = 2018; y <= 2030; y += 2) o += '<text class="ax" x="' + X(y) + '" y="' + (H - 8) + '" text-anchor="middle">' + y + "</text>";
-      // Fastest model China can buy: dashed step, secondary text colour, named at its end
-      var cy = Yv(330);
-      o += '<polyline fill="none" stroke="#a1a1a6" stroke-width="1.5" stroke-dasharray="6 4" points="' + [[2018, 275], [2023, 275], [2023, 330], [2030, 330]].map(function (q) { return X(q[0]) + "," + Yv(q[1]); }).join(" ") + '"/>';
-      o += '<text class="ax" x="' + (W - R + 8) + '" y="' + (cy - 2) + '">China</text><text class="ax" x="' + (W - R + 8) + '" y="' + (cy + 11) + '">NXT:1980Fi, 330 (assumed)</text>';
+      // Model China is assumed to buy: dashed line, secondary text colour, named at its end
+      var cy = Yv(275);
+      o += '<polyline fill="none" stroke="#a1a1a6" stroke-width="1.5" stroke-dasharray="6 4" points="' + [[2018, 275], [2030, 275]].map(function (q) { return X(q[0]) + "," + Yv(q[1]); }).join(" ") + '"/>';
+      o += '<text class="ax" x="' + (W - R + 8) + '" y="' + (cy - 2) + '">China</text><text class="ax" x="' + (W - R + 8) + '" y="' + (cy + 11) + '">NXT:1980Di, 275 (assumed)</text>';
       o += '<polyline fill="none" stroke="#dd8123" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + IM.map(function (r) { return X(r.y) + "," + Yv(r.w); }).join(" ") + '"/>';
       IM.forEach(function (r) {
         o += '<circle cx="' + X(r.y) + '" cy="' + Yv(r.w) + '" r="4.5" fill="#dd8123" stroke="#111113" stroke-width="2"><title>' + r.m + ": " + r.w + " WpH</title></circle>";
@@ -701,7 +701,7 @@
       return o + "</svg>";
     }
     h += '<section><h2><span>' + (++sn) + '</span>Immersion scanners and China</h2><p>Immersion (ArF at 193 nm, NA 1.35) still prints most patterned layers on a leading-edge wafer, including the multi-patterned ones EUV does not take. Its throughput has climbed more slowly than EUV\'s, and ASML says its immersion tools move to about 330 wafers an hour from 2027.</p>' +
-      '<div class="chart" style="margin:6px 0 14px"><div class="ct">Immersion throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#dd8123"></i>Flagship immersion, outside China</span><span><i style="background:transparent;border-top:1.5px dashed #a1a1a6;height:0;border-radius:0;width:12px;vertical-align:3px"></i>Fastest 1980-series model for China</span></div>' + imChart() + "</div>" +
+      '<div class="chart" style="margin:6px 0 14px"><div class="ct">Immersion throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#dd8123"></i>Flagship immersion, outside China</span><span><i style="background:transparent;border-top:1.5px dashed #a1a1a6;height:0;border-radius:0;width:12px;vertical-align:3px"></i>1980-series model assumed for China</span></div>' + imChart() + "</div>" +
       '<table class="mt"><thead><tr><th>Model</th><th>Throughput</th><th>SMO (nm)</th><th>MMO (nm)</th><th>Status</th><th>China</th></tr></thead><tbody>' +
       IM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.smo + "</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") +
       IMC.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.smo + "</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") + "</tbody></table>" +
@@ -711,7 +711,7 @@
       (function () { var fc = fleetChart(); return '<div class="chart" style="margin:6px 0 14px"><div class="ct">China\'s immersion fleet by model<span class="cs">scanners at Chinese-owned fabs, year end</span></div><div class="lg">' + fc.lg + "</div>" + fc.svg + "</div>"; })() +
       '<p class="src">Source: <a href="https://techstatecraft.org/duv/">Center for Technology &amp; Statecraft</a> estimates; excludes foreign-owned fabs in China. The six NXT:2100i are attributed to CXMT.</p>' +
       '<p><b>Who buys the tools.</b> Each tool is shown at the fab whose capacity needs it, which does not mean ASML sold it to that fab. Where the fab\'s owner is on the US Entity List, or no owner is known, the row says the tool buyer is not disclosed. Dutch exports sit outside the US list\'s foreign-product rule, so sales to those fabs depend on Dutch licences, which are not public. SMIC\'s SN1 and SN2 tools are dated to 2021 to 2023, because it is reported to have <a href="https://www.csis.org/analysis/deepseek-huawei-export-controls-and-future-us-china-ai-race">stockpiled scanners</a> before the Dutch rules. The exact quarters are our estimate.</p>' +
-      '<p><b>How models are assigned.</b> ASML reports immersion units, not models. For 2019 to 2023, China\'s units and models follow the Center for Technology &amp; Statecraft counts. Every other split up to 3Q26 is our own estimate. Fabs outside China move from the NXT:2000i to the 2050i, 2100i and 2150i. From 2024 China takes the 1980 series, moving from the Di (275 wafers an hour) to the Fi (330) by mid-2026. No published count splits China\'s tools between the two, and the Fi\'s licence status is not confirmed.</p>' +
+      '<p><b>How models are assigned.</b> ASML reports immersion units, not models. For 2019 to 2023, China\'s units and models follow the Center for Technology &amp; Statecraft counts. Every other split up to 3Q26 is our own estimate. Fabs outside China move from the NXT:2000i to the 2050i, 2100i and 2150i. From 2024 China takes the 1980 series, and we assume all of it is the Di (275 wafers an hour), in history and in the outlook. The faster Fi (330) has shipped since 2023, but ASML does not name its buyers, no published count puts it in China, and its licence status is not confirmed.</p>' +
       (function () {
         var cell = function (l) { var n = l.reduce(function (a, m) { return a + m[1]; }, 0); return "<td><b>" + n + "</b><br><small>" + l.map(function (m) { return m[1] + " " + m[0].replace("NXT:", ""); }).join(", ") + "</small></td>"; };
         return '<table class="mt"><thead><tr><th>Year</th><th>EUV customers</th><th>China</th><th>Other fabs</th></tr></thead><tbody>' +
