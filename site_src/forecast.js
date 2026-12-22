@@ -404,15 +404,14 @@
     var sec = {}; D.sections.forEach(function (x) { sec[x.id] = x.total; });
     var n0 = function (v) { return fmt(v, "cap"); }, u = function (v) { return fmt(v, "euv"); };
     var pk = 0; g.euv.forEach(function (v, j) { if (v > g.euv[pk]) pk = j; });
-    var co = function (sid, name) { var x = D.sections.filter(function (q) { return q.id === sid; })[0]; var t = x && x.tables.filter(function (q) { return q.company === name; })[0]; return t ? t.total.cap : [0, 0, 0, 0, 0, 0]; };
-    var dl = sec.logic.cap, dx = sec.dram.cap, dd = dx.map(function (v, j) { return v + sec["cn-dram"].cap[j]; }), ts = co("logic", "TSMC");
+    var dl = sec.logic.cap, dd = sec.dram.cap.map(function (v, j) { return v + sec["cn-dram"].cap[j]; });
     var hero = el("div", "hero");
     hero.innerHTML =
       '<div class="hl">Advanced Logic, DRAM and the Lithography Behind Them<span>Wafer capacity and EUV and immersion tool installs, built up fab by fab. Advanced logic is shown outside China, and DRAM is worldwide.</span></div>' +
       '<div class="tiles">' +
-      [["Advanced logic, outside China", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwpm, end-2025 to end-2030 · " + mult(dl) + " · TSMC " + n0(ts[5]), spark(dl, "#2a71e5", "line", "cap")],
-       ["DRAM, worldwide", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwpm, end-2025 to end-2030 · " + mult(dd) + " · outside China " + n0(dx[5]), spark(dd, "#8b7cf6", "line", "cap")],
-       ["EUV installs, worldwide", u(g.euv[0]) + "<em>→</em>" + u(g.euv[pk]), "units a year, peak in " + Y[pk] + " · High-NA " + u(g.hna[5]) + " in 2030", spark(g.euv, "#2a71e5", "bar", "euv")],
+      [["Advanced logic, outside China", n0(dl[0]) + "<em>→</em>" + n0(dl[5]), "kwpm, end-2025 to end-2030 · " + mult(dl), spark(dl, "#2a71e5", "line", "cap")],
+       ["DRAM, worldwide", n0(dd[0]) + "<em>→</em>" + n0(dd[5]), "kwpm, end-2025 to end-2030 · " + mult(dd), spark(dd, "#8b7cf6", "line", "cap")],
+       ["EUV installs, worldwide", u(g.euv[0]) + "<em>→</em>" + u(g.euv[pk]), "units a year · peak in " + Y[pk], spark(g.euv, "#2a71e5", "bar", "euv")],
        ["Immersion installs, worldwide", u(g.arfi[0]) + "<em>→</em>" + u(g.arfi[5]), "units a year · held to ASML supply from 2027", spark(g.arfi, "#dd8123", "bar", "arfi")]]
         .map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") +
       "</div>" +
