@@ -419,7 +419,7 @@
       '<div class="rec"><div class="node"><b>Fab capacity</b><span>every phase, every quarter</span></div><div class="arw"><i></i><span>implies</span></div>' +
       '<div class="node"><b>Scanners needed</b><span>by model, from the process flow</span></div><div class="arw eq2"><i></i><span>must equal</span></div>' +
       '<div class="node hi"><b>ASML units shipped</b><span>reported every quarter</span></div></div>' +
-      '<div class="cap">ASML is the sole EUV supplier and reports its shipments quarterly. Because a fab\'s capacity fixes the scanners it needs, those counts test the capacity record, and ASML\'s build limits bound the outlook.</div>';
+      '<div class="cap">ASML is the only EUV supplier, so its reported shipments test our capacity data and its build limits cap the outlook.</div>';
     f.appendChild(hero);
     f.appendChild(chartsBlock());
     var mp = fabMap(); if (mp) f.appendChild(mp);
