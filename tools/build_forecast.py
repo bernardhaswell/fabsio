@@ -442,7 +442,15 @@ def build_asml(exports, phases, buckets, annual):
         if any(p["v"]["arfi"]):
             t = tot.setdefault(p["company"], [0.0] * len(YEARS))
             tot[p["company"]] = [a + b for a, b in zip(t, p["v"]["arfi"])]
-    extra = [(b["label"], b["v"]["arfi"]) for k, b in buckets.items() if b["label"] != "Intel" and any(b["v"]["arfi"])]
+    placed = {c for c, _, _ in arfi}   # untracked-fab buckets carry models too, so they get rows like a company
+    extra = []
+    for b in buckets.values():
+        if b["label"] == "Intel" or not any(b["v"]["arfi"]):
+            continue
+        if b["label"] in placed:
+            tot[b["label"]] = b["v"]["arfi"]
+        else:
+            extra.append((b["label"], b["v"]["arfi"]))
     arfi_tab = table(arfi, tot, pref, extra)
     return {"euv": euv_tab, "arfi": arfi_tab,
             "asml": {"euv": [a + b for a, b in zip(annual.get("EUV Low-NA", [0] * 6), annual.get("EUV High-NA", [0] * 6))],

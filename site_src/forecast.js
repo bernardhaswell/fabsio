@@ -493,7 +493,7 @@
     gm.appendChild(stackChart("Immersion installs by model", "units", mser(am, 55), "units", "arfi", 0, true));
     f.appendChild(gm);
     f.appendChild(el("h2", "", "ASML units by company and tool model"));
-    f.appendChild(el("div", "note", "Installs by company and exact tool model. ArFi history before the outlook has no model split."));
+    f.appendChild(el("div", "note", "Installs by company and exact tool model. ASML reports immersion units but not models, so the immersion models up to 3Q26 are our estimate."));
     f.appendChild(unitsTable(U.euv, U.asml.euv, "EUV (Low-NA and High-NA) installs"));
     f.appendChild(unitsTable(U.arfi, U.asml.arfi, "ArFi (immersion) installs"));
     return f;
@@ -652,13 +652,35 @@
       '<p>Two points matter for the outlook. First, a fab\'s scanner count depends on which generation it installs, so every tool is assigned its exact model by install date and sized at that model\'s speed. Second, rated throughput assumes a fixed dose, and in High-NA\'s case the EXE:5400E figure includes a 95% transmissive carbon-nanotube pellicle; real layer mixes run below rated speed, which the effective passes a day capture. Beyond 2032 ASML plans a high-productivity Low-NA platform (NXE:4600) at 400 WpH or more.</p></section>';
     // Immersion (ArFi) roadmap and China export limits (public: ASML product pages and earnings calls; Dutch/US export rules)
     var IM = [
-      { m: "NXT:2000i", y: 2018, w: 275, mmo: "2.5 (on-product)", st: "Installed base", cn: "Banned (overlay ≤ 1.5 nm)" },
-      { m: "NXT:2050i", y: 2020, w: 295, mmo: "–", st: "Installed base", cn: "Banned (overlay ≤ 1.5 nm)" },
-      { m: "NXT:2100i", y: 2022, w: 295, mmo: "1.3", st: "Shipping", cn: "Banned (overlay ≤ 1.5 nm)" },
-      { m: "NXT:2150i", y: 2026, w: 310, mmo: "–", st: "Shipping (speed estimated)", cn: "Banned (overlay ≤ 1.5 nm)" },
-      { m: "Next NXT", y: 2027, w: 330, mmo: "–", st: "From 2027", cn: "Banned (overlay ≤ 1.5 nm)" }];
-    var IMC = [{ m: "NXT:1980Di", w: 275, mmo: "2.5 (single-machine 1.6)", st: "Older platform", cn: "Licence (1.5 to 2.4 nm band)" },
-      { m: "NXT:1980Fi", w: 330, mmo: "2.5", st: "Shipping since 2023", cn: "Assumed licensable" }];
+      { m: "NXT:2000i", y: 2018, w: 275, smo: "–", mmo: "2.0–2.5", st: "Installed base", cn: "None since 2023" },
+      { m: "NXT:2050i", y: 2020, w: 295, smo: "–", mmo: "1.5 (2.5 to EUV)", st: "Installed base", cn: "None since 2023" },
+      { m: "NXT:2100i", y: 2022, w: 295, smo: "0.9", mmo: "1.3", st: "Shipping", cn: "None since 2023" },
+      { m: "NXT:2150i", y: 2024, w: 310, smo: "–", mmo: "1.0", st: "Shipping", cn: "None" },
+      { m: "Next NXT", y: 2027, w: 330, smo: "–", mmo: "–", st: "From 2027", cn: "None" }];
+    var IMC = [{ m: "NXT:1970i", w: 250, smo: "–", mmo: "3.5", st: "No longer offered", cn: "Dutch licence" },
+      { m: "NXT:1980Di", w: 275, smo: "1.6", mmo: "2.5", st: "Older platform", cn: "Dutch licence" },
+      { m: "NXT:1980Ei", w: 295, smo: "–", mmo: "2.5", st: "Older platform", cn: "Dutch licence" },
+      { m: "NXT:1980Fi", w: 330, smo: "–", mmo: "2.5", st: "Shipping since 2023", cn: "Assumed licensable" }];
+    // Chinese-owned fabs' immersion fleet by model, cumulative year-end units (Center for Technology & Statecraft)
+    function fleetChart() {
+      var Y = ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "1Q26"];
+      var F = [["NXT:1970i and older", "#5c3a17", [37, 40, 40, 40, 40, 40, 44, 45]], ["NXT:1980i", "#dd8123", [0, 14, 27, 44, 79, 170, 258, 270]],
+        ["NXT:2050i", "#f2b56b", [0, 0, 2, 6, 22, 22, 22, 22]], ["NXT:2100i", "#fbe3c2", [0, 0, 0, 0, 6, 6, 6, 6]]];
+      var W = 760, H = 250, L = 44, R = 12, T = 22, B = 28, pw = W - L - R, ph = H - T - B, mx = 350, bw = 46;
+      var Yv = function (n) { return T + ph - ph * n / mx; };
+      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="cv rm" role="img" aria-label="Immersion scanners installed at Chinese-owned fabs by model, 2019 to 1Q26">';
+      for (var g = 0; g <= 300; g += 100) o += '<line class="' + (g ? "gl" : "bl") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yv(g) + '" y2="' + Yv(g) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (Yv(g) + 3.5) + '" text-anchor="end">' + g + "</text>";
+      Y.forEach(function (y, k) {
+        var x = L + pw * (k + 0.5) / Y.length, n = 0;
+        F.forEach(function (f) {
+          var u = f[2][k]; if (!u) return;
+          var y1 = Yv(n + u), h1 = Yv(n) - y1; n += u;
+          o += '<rect x="' + (x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(h1 - 1.5, 1.5) + '" rx="1.5" fill="' + f[1] + '"><title>' + y + ", " + f[0] + ": " + u + "</title></rect>";
+        });
+        o += '<text class="vl" x="' + x + '" y="' + (Yv(n) - 7) + '" text-anchor="middle">' + n + '</text><text class="ax" x="' + x + '" y="' + (H - 8) + '" text-anchor="middle">' + y + "</text>";
+      });
+      return { svg: o + "</svg>", lg: F.map(function (f) { return '<span><i style="background:' + f[1] + '"></i>' + f[0] + "</span>"; }).join("") };
+    }
     function imChart() {
       var W = 760, H = 260, L = 44, R = 150, T = 18, B = 28, pw = W - L - R, ph = H - T - B, y0 = 2018, y1 = 2030, w0 = 200, w1 = 350;
       var X = function (y) { return L + pw * (y - y0) / (y1 - y0); }, Yv = function (w) { return T + ph - ph * (w - w0) / (w1 - w0); };
@@ -680,12 +702,17 @@
     }
     h += '<section><h2><span>' + (++sn) + '</span>Immersion scanners and China</h2><p>Immersion (ArF at 193 nm, NA 1.35) still prints most patterned layers on a leading-edge wafer, including the multi-patterned ones EUV does not take. Its throughput has climbed more slowly than EUV\'s, and ASML says its immersion tools move to about 330 wafers an hour from 2027.</p>' +
       '<div class="chart" style="margin:6px 0 14px"><div class="ct">Immersion throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#dd8123"></i>Flagship immersion, outside China</span><span><i style="background:transparent;border-top:1.5px dashed #a1a1a6;height:0;border-radius:0;width:12px;vertical-align:3px"></i>Fastest 1980-series model for China</span></div>' + imChart() + "</div>" +
-      '<table class="mt"><thead><tr><th>Model</th><th>Throughput</th><th>MMO (nm)</th><th>Status</th><th>China</th></tr></thead><tbody>' +
-      IM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") +
-      IMC.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") + "</tbody></table>" +
-      '<p class="src">MMO is matched-machine overlay, from ASML product pages where published; a dash means ASML does not publish the figure. Export bands use the rules\' single-machine (dedicated chuck) overlay.</p>' +
-      '<p><b>Overlay is the control line.</b> Export rules for immersion are written in overlay, not resolution, because overlay decides whether a tool can do multi-patterning at advanced nodes. Dutch rules from 2023 ban tools with single-machine overlay of 1.5 nm or better, which covers the NXT:2000i and every later model. US rules from October 2023 add a licence band from 1.5 to 2.4 nm, which catches the NXT:1980i and 1970i. Only older tools above 2.4 nm, such as the NXT:1965Ci, ship freely. The tracker assumes China\'s 1980-series tools move from the NXT:1980Di (275 wafers an hour) to the faster NXT:1980Fi (330) between 2024 and mid-2026. That is an assumption: ASML has shipped the Fi since 2023, but no published count splits China\'s tools between the two, and the Fi\'s licence status is not confirmed.</p>' +
-      '<p><b>Why overlay locks in ASML.</b> Successive layers of a chip are often exposed on different scanners, and matched-machine overlay is the error between them. At N3 and N2 the whole overlay budget for a critical layer pair is only a few nanometres, and the immersion layers that sit beside EUV layers must land on the EUV tool\'s grid. ASML matches its immersion fleet to its own EUV fleet, sharing grid calibration and metrology, so a fab that runs ASML EUV buys ASML immersion for those layers. The EUV monopoly therefore extends into immersion: the tracker gives EUV fabs no Nikon immersion share, and Nikon\'s share sits only in fabs without EUV.</p>' +
+      '<table class="mt"><thead><tr><th>Model</th><th>Throughput</th><th>SMO (nm)</th><th>MMO (nm)</th><th>Status</th><th>China</th></tr></thead><tbody>' +
+      IM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.smo + "</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") +
+      IMC.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.smo + "</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") + "</tbody></table>" +
+      '<p class="src">Sources: ASML product pages and <a href="https://lithowar.com/lithography-war/">LithoWar</a> where ASML does not publish the figure. A dash means we have no figure.</p>' +
+      '<p><b>Two kinds of overlay.</b> Single-machine overlay (SMO) is the placement error when both layers run on the same scanner and wafer chuck. Matched-machine overlay (MMO) is the error between two different scanners, typically 1.5 to 2 times worse. Fabs run on matched sets, because holding every wafer to one machine would stall the line. Resolution has not moved since NA 1.35, so each new immersion model has mainly bought tighter overlay and more wafers an hour.</p>' +
+      '<p><b>Overlay is the control line.</b> Export rules use single-machine overlay, because it decides whether a tool can multi-pattern at advanced nodes. The Netherlands has required a licence for the NXT:2000i and later (1.5 nm or tighter) since September 2023, and for the NXT:1970i and 1980i since September 2024. US rules from October 2023 also cover tools between 1.5 and 2.4 nm at advanced fabs. The NXT:1965Ci falls outside the rules but is no longer sold new. In practice, nothing newer than the NXT:1980i has reached China since the end of 2023.</p>' +
+      (function () { var fc = fleetChart(); return '<div class="chart" style="margin:6px 0 14px"><div class="ct">China\'s immersion fleet by model<span class="cs">scanners at Chinese-owned fabs, year end</span></div><div class="lg">' + fc.lg + "</div>" + fc.svg + "</div>"; })() +
+      '<p class="src">Source: <a href="https://techstatecraft.org/duv/">Center for Technology &amp; Statecraft</a> estimates; excludes foreign-owned fabs in China. The six NXT:2100i are attributed to CXMT.</p>' +
+      '<p><b>How models are assigned.</b> ASML reports immersion units, not models. For 2024 to 3Q26 the tracker splits the reported units by our own estimate. Fabs outside China move from the NXT:2050i and 2100i to the 2150i, and China takes the 1980 series, moving from the Di (275 wafers an hour) to the Fi (330) by mid-2026. No published count splits China\'s tools between the two, and the Fi\'s licence status is not confirmed.</p>' +
+      '<p><b>Working around the limit.</b> A fab with looser tools can still reach a tighter node by paying in capacity: holding wafers to one machine or a very small matched set, measuring more alignment marks at lower speed, or reworking lots that miss overlay. A 30% rework rate needs about 30% more exposures. The tracker does not add this penalty, so immersion need at China\'s most advanced fabs could be higher than shown.</p>' +
+      '<p><b>Why overlay locks in ASML.</b> An etch tool only has to match others working on the same layer, so each layer can use a different supplier. A scanner has to land on patterns made by every scanner before it, so the whole stack has to match. At N3 and N2 the whole overlay budget for a critical layer pair is only a few nanometres, and the immersion layers that sit beside EUV layers must land on the EUV tool\'s grid. ASML matches its immersion fleet to its own EUV fleet, sharing grid calibration and metrology, so a fab that runs ASML EUV buys ASML immersion for those layers. The EUV monopoly therefore extends into immersion: the tracker gives EUV fabs no Nikon immersion share, and Nikon\'s share sits only in fabs without EUV.</p>' +
       '<p>The overlay limit compounds. Without EUV, Chinese 7 nm and 5 nm-class flows rely on self-aligned double and quadruple patterning, so each wafer needs several times the immersion passes of an EUV flow, on tools with looser overlay. China therefore needs far more immersion scanners per wafer than fabs elsewhere, which is why it takes a large share of ASML\'s immersion output and why each China tool is sized at its own model\'s speed.</p></section>';
     if (M) {
       var pd = M.cap * 1000 * M.euv / M.days, eff = M.wppd_lna * M.avail_lna, t = pd / eff;
