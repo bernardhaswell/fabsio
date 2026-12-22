@@ -657,35 +657,36 @@
       { m: "NXT:2100i", y: 2022, w: 295, mmo: "1.3", st: "Shipping", cn: "Banned (overlay ≤ 1.5 nm)" },
       { m: "NXT:2150i", y: 2026, w: 310, mmo: "–", st: "Shipping (speed estimated)", cn: "Banned (overlay ≤ 1.5 nm)" },
       { m: "Next NXT", y: 2027, w: 330, mmo: "–", st: "From 2027", cn: "Banned (overlay ≤ 1.5 nm)" }];
-    var IMC = [{ m: "NXT:1980Di", w: 275, mmo: "2.5 (single-machine 1.6)", cn: "Licence (1.5 to 2.4 nm band)" }];
+    var IMC = [{ m: "NXT:1980Di", w: 275, mmo: "2.5 (single-machine 1.6)", st: "Older platform", cn: "Licence (1.5 to 2.4 nm band)" },
+      { m: "NXT:1980Fi", w: 330, mmo: "2.5", st: "Shipping since 2023", cn: "Assumed licensable" }];
     function imChart() {
       var W = 760, H = 260, L = 44, R = 150, T = 18, B = 28, pw = W - L - R, ph = H - T - B, y0 = 2018, y1 = 2030, w0 = 200, w1 = 350;
       var X = function (y) { return L + pw * (y - y0) / (y1 - y0); }, Yv = function (w) { return T + ph - ph * (w - w0) / (w1 - w0); };
-      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="cv rm" role="img" aria-label="ASML immersion scanner throughput by model, with the China ceiling">';
+      var o = '<svg viewBox="0 0 ' + W + " " + H + '" class="cv rm" role="img" aria-label="ASML immersion scanner throughput by model, with the fastest model China can buy">';
       for (var w = 200; w <= 350; w += 50) o += '<line class="' + (w === 200 ? "bl" : "gl") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yv(w) + '" y2="' + Yv(w) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (Yv(w) + 3.5) + '" text-anchor="end">' + w + "</text>";
       for (var y = 2018; y <= 2030; y += 2) o += '<text class="ax" x="' + X(y) + '" y="' + (H - 8) + '" text-anchor="middle">' + y + "</text>";
-      // China ceiling: reference line, dashed, secondary text colour, named at its end
-      var cy = Yv(275);
-      o += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + cy + '" y2="' + cy + '" stroke="#a1a1a6" stroke-width="1.5" stroke-dasharray="6 4"/>';
-      o += '<text class="ax" x="' + (W - R + 8) + '" y="' + (cy - 2) + '">China ceiling</text><text class="ax" x="' + (W - R + 8) + '" y="' + (cy + 11) + '">NXT:1980Di, 275</text>';
+      // Fastest model China can buy: dashed step, secondary text colour, named at its end
+      var cy = Yv(330);
+      o += '<polyline fill="none" stroke="#a1a1a6" stroke-width="1.5" stroke-dasharray="6 4" points="' + [[2018, 275], [2023, 275], [2023, 330], [2030, 330]].map(function (q) { return X(q[0]) + "," + Yv(q[1]); }).join(" ") + '"/>';
+      o += '<text class="ax" x="' + (W - R + 8) + '" y="' + (cy - 2) + '">China</text><text class="ax" x="' + (W - R + 8) + '" y="' + (cy + 11) + '">NXT:1980Fi, 330 (assumed)</text>';
       o += '<polyline fill="none" stroke="#dd8123" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + IM.map(function (r) { return X(r.y) + "," + Yv(r.w); }).join(" ") + '"/>';
       IM.forEach(function (r) {
         o += '<circle cx="' + X(r.y) + '" cy="' + Yv(r.w) + '" r="4.5" fill="#dd8123" stroke="#111113" stroke-width="2"><title>' + r.m + ": " + r.w + " WpH</title></circle>";
         o += '<text class="vl" x="' + X(r.y) + '" y="' + (Yv(r.w) - 9) + '" text-anchor="middle">' + r.m.replace("NXT:", "") + "</text>";
       });
       var last = IM[IM.length - 1];
-      o += '<text class="ax" x="' + (X(last.y) + 10) + '" y="' + (Yv(last.w) + 3.5) + '">Outside China</text>';
+      o += '<text class="ax" x="' + (X(last.y) + 10) + '" y="' + (Yv(last.w) + 17) + '">Outside China</text>';
       return o + "</svg>";
     }
     h += '<section><h2><span>' + (++sn) + '</span>Immersion scanners and China</h2><p>Immersion (ArF at 193 nm, NA 1.35) still prints most patterned layers on a leading-edge wafer, including the multi-patterned ones EUV does not take. Its throughput has climbed more slowly than EUV\'s, and ASML says its immersion tools move to about 330 wafers an hour from 2027.</p>' +
-      '<div class="chart" style="margin:6px 0 14px"><div class="ct">Immersion throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#dd8123"></i>Flagship immersion, outside China</span><span><i style="background:transparent;border-top:1.5px dashed #a1a1a6;height:0;border-radius:0;width:12px;vertical-align:3px"></i>China ceiling</span></div>' + imChart() + "</div>" +
+      '<div class="chart" style="margin:6px 0 14px"><div class="ct">Immersion throughput by model<span class="cs">wafers an hour</span></div><div class="lg"><span><i style="background:#dd8123"></i>Flagship immersion, outside China</span><span><i style="background:transparent;border-top:1.5px dashed #a1a1a6;height:0;border-radius:0;width:12px;vertical-align:3px"></i>Fastest 1980-series model for China</span></div>' + imChart() + "</div>" +
       '<table class="mt"><thead><tr><th>Model</th><th>Throughput</th><th>MMO (nm)</th><th>Status</th><th>China</th></tr></thead><tbody>' +
       IM.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") +
-      IMC.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.mmo + "</td><td>Older platform</td><td>" + r.cn + "</td></tr>"; }).join("") + "</tbody></table>" +
+      IMC.map(function (r) { return "<tr><td>" + r.m + "</td><td>" + r.w + " WpH</td><td>" + r.mmo + "</td><td>" + r.st + "</td><td>" + r.cn + "</td></tr>"; }).join("") + "</tbody></table>" +
       '<p class="src">MMO is matched-machine overlay, from ASML product pages where published; a dash means ASML does not publish the figure. Export bands use the rules\' single-machine (dedicated chuck) overlay.</p>' +
-      '<p><b>Overlay is the control line.</b> Export rules for immersion are written in overlay, not resolution, because overlay decides whether a tool can do multi-patterning at advanced nodes. Dutch rules from 2023 ban tools with single-machine overlay of 1.5 nm or better, which covers the NXT:2000i and every later model. US rules from October 2023 add a licence band from 1.5 to 2.4 nm, which catches the NXT:1980i and 1970i. Only older tools above 2.4 nm, such as the NXT:1965Ci, ship freely. From mid-2025 the tracker assigns China\'s new immersion tools to the licensed NXT:1980Di at 275 wafers an hour.</p>' +
+      '<p><b>Overlay is the control line.</b> Export rules for immersion are written in overlay, not resolution, because overlay decides whether a tool can do multi-patterning at advanced nodes. Dutch rules from 2023 ban tools with single-machine overlay of 1.5 nm or better, which covers the NXT:2000i and every later model. US rules from October 2023 add a licence band from 1.5 to 2.4 nm, which catches the NXT:1980i and 1970i. Only older tools above 2.4 nm, such as the NXT:1965Ci, ship freely. The tracker assumes China\'s 1980-series tools move from the NXT:1980Di (275 wafers an hour) to the faster NXT:1980Fi (330) between 2024 and mid-2026. That is an assumption: ASML has shipped the Fi since 2023, but no published count splits China\'s tools between the two, and the Fi\'s licence status is not confirmed.</p>' +
       '<p><b>Why overlay locks in ASML.</b> Successive layers of a chip are often exposed on different scanners, and matched-machine overlay is the error between them. At N3 and N2 the whole overlay budget for a critical layer pair is only a few nanometres, and the immersion layers that sit beside EUV layers must land on the EUV tool\'s grid. ASML matches its immersion fleet to its own EUV fleet, sharing grid calibration and metrology, so a fab that runs ASML EUV buys ASML immersion for those layers. The EUV monopoly therefore extends into immersion: the tracker gives EUV fabs no Nikon immersion share, and Nikon\'s share sits only in fabs without EUV.</p>' +
-      '<p>That ceiling compounds. Without EUV, Chinese 7 nm and 5 nm-class flows rely on self-aligned double and quadruple patterning, so each wafer needs several times the immersion passes of an EUV flow, and each pass runs on a slower tool. China therefore needs far more immersion scanners per wafer than fabs elsewhere, which is why it takes a large share of ASML\'s immersion output and why each China tool is sized at its own model\'s speed.</p></section>';
+      '<p>The overlay limit compounds. Without EUV, Chinese 7 nm and 5 nm-class flows rely on self-aligned double and quadruple patterning, so each wafer needs several times the immersion passes of an EUV flow, on tools with looser overlay. China therefore needs far more immersion scanners per wafer than fabs elsewhere, which is why it takes a large share of ASML\'s immersion output and why each China tool is sized at its own model\'s speed.</p></section>';
     if (M) {
       var pd = M.cap * 1000 * M.euv / M.days, eff = M.wppd_lna * M.avail_lna, t = pd / eff;
       var spd = M.speed || {}, base = spd["NXE:3800E"] || 220;
@@ -706,7 +707,7 @@
       [["Cleanroom", "area per phase, fixed when built"], ["Node", "sets tools per kwpm and so capacity per area"], ["Process flow", "exposures by type, multi-patterning in full"],
        ["Ramp", "first tool to volume, at most six quarters for a new fab"], ["Conversions", "old node drains as the new one fills"], ["Scanner model", "throughput and overlay of the generation actually installed"],
        ["Availability", "uptime and utilisation by tool type and year"], ["Dose and pellicles", "layer mix and pellicle loss, inside the effective passes a day"], ["Recognition", "installs dated when ASML books the revenue"],
-       ["Supply", "ASML build limits; excess demand queues"], ["Export rules", "China limited to the licensed NXT:1980i, at its own speed"], ["History", "every past tool placed and matched to ASML"]]
+       ["Supply", "ASML build limits; excess demand queues"], ["Export rules", "China limited to the licensed NXT:1980 series, at its own speed"], ["History", "every past tool placed and matched to ASML"]]
       .map(function (x) { return "<div><b>" + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("") + "</div></section>";
     h += '<section><h2><span>' + (++sn) + '</span>How it is accounted</h2><ul>' +
       "<li><b>Every tool is placed.</b> Each scanner has a model, an install quarter and a fab phase. History reconciles exactly to ASML's reported units.</li>" +
