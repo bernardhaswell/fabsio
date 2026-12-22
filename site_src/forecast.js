@@ -228,8 +228,6 @@
   var PAL = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
   // two families, validated on the dark panel: cool for companies outside China, warm for China, grey for the rest
   var CO = {"TSMC": "#2a71e5", "Samsung": "#2dadc3", "SK Hynix": "#6d52bc", "Micron": "#9cc4f2", "Intel": "#228f61", "Samsung Foundry": "#b57dd6", "CXMT": "#d64a33", "YMTC": "#be9a11", "China DRAM": "#bd3748", "China Logic": "#dd8123", "China Misc": "#ab4261", "Other": "#4a4a50"};
-  // China entities share one red tonal family so they read as a block
-  var CN = ["CXMT", "YMTC", "China DRAM", "China Logic"];
   function oklch(L, C, h) {
     var a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180);
     var l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.2914855480 * b;
@@ -265,7 +263,7 @@
   }
   // series: [{name, v:[6 numbers]}] in slot order; stacked bottom = last series (oldest) so newest sits on top
   var GSEQ = 0;
-  function stackChart(title, sub, series, unit, kind, fixMax, bottomFirst) {
+  function stackChart(title, sub, series, unit, kind, fixMax, bottomFirst, thin) {
     var col = function (i) { return series[i].c || PAL[i]; };
     var card = el("div", "chart");
     var tot0 = Y.map(function (y, j) { return series.reduce(function (a, s) { return a + (s.v[j] || 0); }, 0); });
@@ -304,9 +302,10 @@
       var acc = 0;
       segs.forEach(function (sg, k) {
         var h = ph * sg[1] / mx, y0 = base - ph * (acc + sg[1]) / mx, top = k === segs.length - 1;
-        var hh = Math.max(0, h - (top ? 0 : 2));
-        var p = top ? add("path", { d: topPath(x, y0, bw, hh, 5), fill: grad(col(sg[0])) }, gq) : add("rect", { x: x, y: y0 + 2, width: bw, height: hh, fill: grad(col(sg[0])) }, gq);
-        if (!top) p.setAttribute("y", y0 + 2);
+        // thin: narrower gaps, so slices of one or two units stay visible
+        var gap = thin ? Math.min(2, h * 0.4) : 2, hh = Math.max(0, h - (top ? 0 : gap));
+        var p = top ? add("path", { d: topPath(x, y0, bw, hh, 5), fill: grad(col(sg[0])) }, gq) : add("rect", { x: x, y: y0 + gap, width: bw, height: hh, fill: grad(col(sg[0])) }, gq);
+        if (!top) p.setAttribute("y", y0 + gap);
         if (top && hh > 0) p.setAttribute("d", topPath(x, y0, bw, hh, 5));
         acc += sg[1];
       });
@@ -365,15 +364,17 @@
     U.euv.groups.forEach(function (g) { var k = EORD.indexOf(g.name) >= 0 ? g.name : "Other"; eacc[k] = eacc[k] || Y.map(function () { return 0; }); g.sub.forEach(function (v, j) { eacc[k][j] += v || 0; }); });
     var byCo = EORD.concat(["Other"]).filter(function (k) { return eacc[k]; }).map(function (k) { return { name: k, v: eacc[k] }; });
     g1.appendChild(stackChart("EUV installs by company", "units", coCol(byCo), "units", "euv", 0, true));
-    var AGRP = { "Samsung Foundry": "Samsung", "China other DRAM": "China DRAM", "JHICC": "China DRAM", "SwaySure": "China DRAM",
-      "SMIC": "China Logic", "Huawei": "China Logic", "PXW": "China Logic", "Hua Hong (HLMC)": "China Logic", "China Misc": "China Logic" };
-    var AORD = ["TSMC", "Samsung", "SK Hynix", "Micron"].concat(CN), acc = {};
+    // this chart only: every Chinese company sits in China Logic or China DRAM (unnamed China tools count as logic)
+    var AGRP = { "Samsung Foundry": "Samsung",
+      "CXMT": "China DRAM", "YMTC": "China DRAM", "China other DRAM": "China DRAM", "JHICC": "China DRAM", "SwaySure": "China DRAM",
+      "SMIC": "China Logic", "Huawei": "China Logic", "PXW": "China Logic", "Hua Hong (HLMC)": "China Logic", "DGGMT": "China Logic", "China Misc": "China Logic" };
+    var AORD = ["TSMC", "Samsung", "Intel", "SK Hynix", "Micron", "China DRAM", "China Logic"], acc = {};
     U.arfi.groups.forEach(function (g) {
       var k = AGRP[g.name] || g.name; if (AORD.indexOf(k) < 0) k = "Other";
       acc[k] = acc[k] || Y.map(function () { return 0; }); g.sub.forEach(function (v, j) { acc[k][j] += v || 0; });
     });
     var ar = AORD.concat(["Other"]).filter(function (k) { return acc[k]; }).map(function (k) { return { name: k, v: acc[k] }; });
-    g1.appendChild(stackChart("ArFi installs by company", "units", coCol(ar), "units", "arfi", 0, true));
+    g1.appendChild(stackChart("ArFi installs by company", "units", coCol(ar), "units", "arfi", Math.max.apply(null, S.grand.arfi), true, true));
     f.appendChild(g1);
     return f;
   }
