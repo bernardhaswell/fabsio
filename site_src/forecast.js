@@ -227,7 +227,7 @@
   // ---------- charts (inline SVG, dark palette in fixed slot order) ----------
   var PAL = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
   // two families, validated on the dark panel: cool for companies outside China, warm for China, grey for the rest
-  var CO = {"TSMC": "#2a71e5", "Samsung": "#2dadc3", "SK Hynix": "#6d52bc", "Micron": "#b5d98f", "Intel": "#228f61", "Samsung Foundry": "#b57dd6", "CXMT": "#d64a33", "YMTC": "#be9a11", "China DRAM": "#bd3748", "China Logic": "#dd8123", "China Misc": "#ab4261", "Other": "#4a4a50"};
+  var CO = {"TSMC": "#2a71e5", "Samsung": "#2dadc3", "SK Hynix": "#6d52bc", "Micron": "#9cc4f2", "Intel": "#228f61", "Samsung Foundry": "#b57dd6", "CXMT": "#d64a33", "YMTC": "#be9a11", "China DRAM": "#bd3748", "China Logic": "#dd8123", "China Misc": "#ab4261", "Other": "#4a4a50"};
   // China entities share one red tonal family so they read as a block
   var CN = ["CXMT", "YMTC", "China DRAM", "China Logic"];
   function oklch(L, C, h) {
