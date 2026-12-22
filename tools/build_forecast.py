@@ -178,12 +178,23 @@ def dram_rank(n):
     return DRAM_NODE_ORDER.index(n) if n in DRAM_NODE_ORDER else len(DRAM_NODE_ORDER)
 
 
+def unannounced_label(p):
+    """Unannounced capacity keeps its fab name when the site is known."""
+    named = p["fab"] and p["fab"] != "Not yet announced"
+    return "%s (unannounced)" % p["fab"] if named else "Unannounced capacity"
+
+
+def starts_in_view(p):
+    """First tool is due in the last year shown, though tools and output only follow after it."""
+    return bool(p["first_tool"]) and p["first_tool"][2:].isdigit() and YEARS[-1] - 1 < 2000 + int(p["first_tool"][2:]) <= YEARS[-1]
+
+
 def row_out(p, reg, cr):
     g = reg.get(p["id"], {})
     loc = ", ".join(x for x in (g.get("city", ""), g.get("country", "")) if x and x != "TBA")
     fab = p["fab"] or g.get("fab", "")
     if p["id"].startswith("unannounced-"):
-        fab = "Unannounced capacity"
+        fab = unannounced_label(p)
     c = cr.get(p["id"], {})
     return {
         "fab": fab, "loc": loc, "phase": p["phase"], "node": p["node"],
@@ -229,7 +240,7 @@ def dram_table(company, plist, reg, cr):
     for p in rows:
         add(total, p["v"])
         add(by_node.setdefault(dram_node(p["node"]), zero()), p["v"])
-        fab = "Unannounced capacity" if p["id"].startswith("unannounced-") else (p["fab"] or "TBA")
+        fab = unannounced_label(p) if p["id"].startswith("unannounced-") else (p["fab"] or "TBA")
         add(by_fab.setdefault(fab, zero()), p["v"])
     node_recap = [{"name": n, "v": rnd(by_node[n])} for n in sorted(by_node, key=dram_rank)]
     fab_recap = [{"name": f, "v": rnd(by_fab[f])} for f in by_fab]
@@ -245,8 +256,10 @@ def build(exports, reg_dir):
     phases, buckets = load_phases(os.path.join(exports, "v3_phase_quarterly.csv"))
 
     sec = {("logic", False): {}, ("dram", False): {}, ("logic", True): {}, ("dram", True): {}}
+    active = {(p["company"], p["node"]) for p in phases.values() if not is_empty(p["v"])}
     for p in phases.values():
-        if is_empty(p["v"]):
+        # a node whose only fab starts in the last year shown still gets its line
+        if is_empty(p["v"]) and ((p["company"], p["node"]) in active or not starts_in_view(p)):
             continue
         g = reg.get(p["id"], {})
         china = bool(g.get("_china")) or g.get("country") == "China"
@@ -451,6 +464,7 @@ def build_history(exports):
 def build_changes(registry):
     """Public change log (curated) plus counts from the registry change log."""
     log = read_csv(os.path.join(ROOT, "data", "site", "changelog.csv")) if os.path.exists(os.path.join(ROOT, "data", "site", "changelog.csv")) else []
+    log = sorted(log, key=lambda r: r["date"], reverse=True)   # newest first, wherever the entry sits in the file
     ups = read_csv(os.path.join(registry, "updates_applied.csv"))
     from urllib.parse import urlparse
     dom = {}
