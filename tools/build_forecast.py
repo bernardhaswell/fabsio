@@ -470,7 +470,7 @@ def build_history(exports):
 
 
 def build_arfi_split(exports):
-    """Reported immersion units by year (2020 on) for EUV customers, China and other fabs, with each group's models."""
+    """Reported immersion units by year (2019 on) for EUV customers, China and other fabs, with each group's models."""
     out = {}
     for r in read_csv(os.path.join(exports, "v3_arfi_tool_register.csv")):
         y = 2000 + int(r["install_quarter"][-2:])
