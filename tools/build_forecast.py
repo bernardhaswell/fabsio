@@ -346,7 +346,7 @@ def build(exports, reg_dir):
     asml_units = build_asml(exports, phases, buckets, annual)
     return {
         "method": build_method(),
-        "asml_units": asml_units,
+        "asml_units": asml_units, "asml_revenue": build_revenue(exports),
         "history": build_history(exports), "arfi_split": build_arfi_split(exports),
         "changes": build_changes(reg_dir),
         "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -468,6 +468,22 @@ def build_asml(exports, phases, buckets, annual):
     return {"euv": euv_tab, "arfi": arfi_tab,
             "asml": {"euv": [a + b for a, b in zip(annual.get("EUV Low-NA", [0] * 6), annual.get("EUV High-NA", [0] * 6))],
                      "arfi": annual.get("ArFi", [0] * 6)}}
+
+
+def build_revenue(exports):
+    """ASML revenue by line: years 2019-2030 and quarters 1Q22-4Q26 (EUR m), or None without the export."""
+    path = os.path.join(exports, "v3_asml_revenue.csv")
+    if not os.path.exists(path):
+        return None
+    num = lambda x: float(x) if x else None
+    periods, years, quarters = {}, [], []
+    for r in read_csv(path):
+        p = r["period"]
+        if p not in periods:
+            periods[p] = {"status": r["status"], "lines": {}}
+            (quarters if "Q" in p else years).append(p)
+        periods[p]["lines"][r["line"]] = [num(r["units"]), num(r["revenue_eur_m"]), num(r["price_eur_m"])]
+    return {"years": sorted(years), "quarters": sorted(quarters, key=lambda q: (q[2:], q[0])), "p": periods}
 
 
 def build_history(exports):

@@ -429,3 +429,9 @@ table.one.u{width:100%}
 
 .mt td small{white-space:normal;display:inline-block;max-width:210px}
 @media (max-width:600px){.mt td small{max-width:84px}}
+/* ASML revenue tables: 12 periods */
+table.one.rv .c-one{width:250px;min-width:250px;max-width:250px}
+table.one.rv th.ol{color:var(--tx)}
+.charts.one+details.card{margin-top:14px}
+@media (max-width:800px){table.one.rv td.stick,table.one.rv th.stick{width:128px!important;min-width:128px!important;max-width:128px!important;white-space:normal;line-height:1.25}table.one.rv tr.kid td.stick{padding-left:14px}}
+table.one.rv thead th.stick{position:sticky;left:0;z-index:3;background:#121214}
