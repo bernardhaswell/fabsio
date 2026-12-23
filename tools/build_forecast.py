@@ -471,7 +471,7 @@ def build_asml(exports, phases, buckets, annual):
 
 
 def build_revenue(exports):
-    """ASML revenue by line: years 2019-2030 and quarters 1Q22-4Q26 (EUR m), or None without the export."""
+    """ASML revenue by line and tool model: years 2019-2030 and quarters 1Q22-4Q28 (EUR m), or None without the export."""
     path = os.path.join(exports, "v3_asml_revenue.csv")
     if not os.path.exists(path):
         return None
@@ -483,7 +483,12 @@ def build_revenue(exports):
             periods[p] = {"status": r["status"], "lines": {}}
             (quarters if "Q" in p else years).append(p)
         periods[p]["lines"][r["line"]] = [num(r["units"]), num(r["revenue_eur_m"]), num(r["price_eur_m"])]
-    return {"years": sorted(years), "quarters": sorted(quarters, key=lambda q: (q[2:], q[0])), "p": periods}
+    models = {}
+    for r in read_csv(os.path.join(exports, "v3_asml_revenue_by_model.csv")):
+        m = models.setdefault(r["model"], {"family": r["family"], "p": {}})
+        m["p"][r["period"]] = [num(r["units"]), num(r["price_eur_m"]), num(r["revenue_eur_m"])]
+    guide = {r["item"]: num(r["4Q26"]) for r in read_csv(os.path.join(ROOT, "assumptions", "asml_revenue_inputs.csv")) if r["group"] == "guidance"}
+    return {"years": sorted(years), "quarters": sorted(quarters, key=lambda q: (q[2:], q[0])), "p": periods, "models": models, "guide": guide}
 
 
 def build_history(exports):
