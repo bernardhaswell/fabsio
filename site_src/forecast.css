@@ -249,10 +249,6 @@ table.one.u{width:100%}
 .brand .mark{width:40px;height:40px;flex:none;filter:drop-shadow(0 0 10px rgba(110,140,255,.25))}
 .brand .wm{display:flex;flex-direction:column;line-height:1}
 .brand .eyebrow{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--tx2)}
-.brand .ag{font-style:normal;display:inline-flex;align-items:center;gap:5px;letter-spacing:.08em;font-size:9.5px;color:#cfd6ff;padding:2px 7px 2px 6px;border-radius:999px;background:rgba(139,124,246,.14);border:1px solid rgba(139,124,246,.35)}
-.brand .ag b{width:5px;height:5px;border-radius:50%;background:#7ee0a0;box-shadow:0 0 6px #7ee0a0;animation:pulse 2.4s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){.brand .ag b{animation:none}}
 .brand .title{font-size:24px;font-weight:700;letter-spacing:-.035em;margin-top:5px;background:linear-gradient(90deg,#fff 0%,#e8ecff 45%,#b9b4ff 75%,#f6c08f 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .brand .sub{color:var(--tx3);font-size:10.5px;margin-top:5px;letter-spacing:.01em}
 @media (max-width:800px){.brand .mark{width:32px;height:32px}.brand .title{font-size:20px}}
