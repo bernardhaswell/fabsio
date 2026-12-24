@@ -565,49 +565,40 @@
   function matchView() {
     var f = document.createDocumentFragment(), M = D.match_act; if (!M) return f;
     var ys = Object.keys(M.china_total), eu = function (l, y) { return M[l] && M[l][y] ? M[l][y][1] / 1000 : 0; }, un = function (l, y) { return M[l] && M[l][y] ? M[l][y][0] : 0; };
-    var all = function (g, l) { return ys.reduce(function (a, y) { return a + g(l, y); }, 0); }, b1 = function (v) { return v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
-    var sg = function (v, d) { var t = d ? b1(Math.abs(v)) : String(Math.abs(Math.round(v))); return (v < 0 ? "−" : "+") + t; }, span = ys[0] + " to " + ys[ys.length - 1];
+    var b1 = function (v) { return v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }, sg = function (v, d) { return (v < 0 ? "−" : "+") + (d ? b1(Math.abs(v)) : Math.abs(Math.round(v))); };
+    var net = function (y) { return eu("asml_after_redirect", y) - eu("asml_base", y); }, before = D.asml_revenue.p[ys[0] - 1].lines.total[1] / 1000;
+    var grow = function (l) { return function (y) { return 100 * (eu(l, y) / (y === ys[0] ? before : eu(l, y - 1)) - 1); }; }, g0 = grow("asml_base"), g1 = grow("asml_after_redirect");
     var hz = el("div", "hero");
-    var tile = function (k, v, s) { return '<div class="tile"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + "</div></div>"; };
-    hz.innerHTML = '<div class="hl">MATCH Act scenario<span>What ASML could lose in China if the Act takes effect, and how much of it customers elsewhere could replace. A what-if: the outlook on the other tabs does not include it.</span></div><div class="tiles">' +
-      tile("ASML sales to China", "€" + b1(all(eu, "china_total")) + "bn", span + ", in our outlook") + tile("At risk under the Act", "€" + b1(all(eu, "risk_total")) + "bn", "needs a licence once the rules apply") +
-      tile("Won back elsewhere", "€" + b1(all(eu, "redirect_tools") + all(eu, "redirect_service")) + "bn", "freed tools bought by fabs outside China") +
-      tile("Net loss", "€" + b1(all(eu, "asml_base") - all(eu, "asml_after_redirect")) + "bn", "€" + b1(eu("asml_base", ys[2]) - eu("asml_after_redirect", ys[2])) + "bn of it in " + ys[2]) + "</div>";
+    hz.innerHTML = '<div class="hl">MATCH Act scenario<span>What the Act could cost ASML each year, after customers outside China buy the tools China cannot. A what-if: the outlook on the other tabs does not include it.</span></div><div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+      ys.map(function (y) { return '<div class="tile"><div class="k">' + y + ' impact</div><div class="v">' + (net(y) < 0 ? "−" : "+") + "€" + b1(Math.abs(net(y))) + 'bn</div><div class="s">growth ' + Math.round(g1(y)) + "%, against " + Math.round(g0(y)) + "% in our outlook</div></div>"; }).join("") + "</div>";
     f.appendChild(hz);
 
-    var g = el("div", "charts mact");
-    ys.forEach(function (y) {
-      var cut = un("risk_immersion", y), ship = un("china_immersion", y) - cut, sold = Math.min(cut, Math.max(0, un("redirect_tools", y))), dead = cut - sold, c = el("div", "chart"), sq = "";
-      for (var i = 0; i < ship + cut; i++) sq += '<i class="' + (i < ship ? "sh" : i < ship + sold ? "so" : "de") + '"></i>';
-      c.innerHTML = '<div class="ct"><span class="cn">' + y + '</span><span class="cs">China\'s immersion tools</span></div><div class="chd"><b>' + (ship + cut) + "</b><span>" +
-        [[ship, "ship before the rules"], [sold, "bought outside China"], [dead, "with no buyer"]].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + " " + x[1]; }).join(" · ") + '</span></div><div class="sqs">' + sq + "</div>";
-      g.appendChild(c);
-    });
-    f.appendChild(g);
-    f.appendChild(el("div", "lg mlgd", '<span><i class="sh"></i>Ships before the rules apply</span><span><i class="so"></i>Blocked in China, bought outside China</span><span><i class="de"></i>Blocked in China, no buyer</span>'));
-
-    function table(title, rows) { // rows: [name, css class, number per year, 0 whole tools | 1 €bn | 2 signed €bn | 3 signed tools, total?]
+    function table(title, rows) { // rows: [name, css class, number per year, 0 whole tools | 1 €bn | 2 signed €bn | 3 signed tools | 4 percent]
       var d = el("details", "card"); d.open = true; d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(title)));
-      var h = '<div class="scroll"><table class="one u"><thead><tr><th class="l stick c-one"></th>' + ys.map(function (y) { return '<th class="n">' + y + "E</th>"; }).join("") + '<th class="n g">Total</th></tr></thead><tbody>';
+      var h = '<div class="scroll mt"><table class="one u"><thead><tr><th class="l stick c-one"></th>' + ys.map(function (y) { return '<th class="n">' + y + "E</th>"; }).join("") + '</tr></thead><tbody>';
       rows.forEach(function (r) {
-        var sh = function (v) { return Math.abs(v) < 0.005 ? "–" : r[3] === 0 ? String(Math.round(v)) : r[3] === 1 ? b1(v) : r[3] === 3 ? sg(v) : sg(v, 1); };
-        h += '<tr class="' + r[1] + '"><td class="l stick c-one">' + esc(r[0]) + "</td>" + ys.map(function (y) { return '<td class="n">' + sh(r[2](y)) + "</td>"; }).join("") + '<td class="n g">' + (r[4] === false ? "" : sh(ys.reduce(function (a, y) { return a + r[2](y); }, 0))) + "</td></tr>";
+        var sh = function (v) { return Math.abs(v) < 0.005 ? "–" : r[3] === 0 ? String(Math.round(v)) : r[3] === 1 ? b1(v) : r[3] === 3 ? sg(v) : r[3] === 4 ? Math.round(v) + "%" : sg(v, 1); };
+        h += '<tr class="' + r[1] + '"><td class="l stick c-one">' + esc(r[0]) + "</td>" + ys.map(function (y) { return '<td class="n">' + sh(r[2](y)) + "</td>"; }).join("") + "</tr>";
       });
       d.appendChild(el("div", "", h + "</tbody></table></div>")); f.appendChild(d);
     }
     var e = function (l) { return function (y) { return eu(l, y); }; }, u = function (l) { return function (y) { return un(l, y); }; }, dry = ["arf_dry", "krf", "iline", "refurbished", "metrology"];
     f.appendChild(el("h2", "", "With and without China"));
+    table("ASML growth and China's share of sales", [["Growth, our outlook", "kid", g0, 4], ["Growth with the Act", "sub", g1, 4], ["China share of sales, our outlook", "kid", function (y) { return 100 * eu("china_total", y) / eu("asml_base", y); }, 4],
+      ["China share of sales with the Act", "sub", function (y) { return 100 * (eu("china_total", y) - eu("lost_total", y)) / eu("asml_after_redirect", y); }, 4]]);
     table("ASML total net sales, €bn", [["Our outlook", "sub", e("asml_base"), 1], ["Lost in China", "kid", function (y) { return -eu("lost_total", y); }, 2], ["After losing China", "sub", e("asml_after_loss"), 1],
       ["Tools bought by customers outside China", "kid", e("redirect_tools"), 2], ["Service on those tools", "kid", e("redirect_service"), 2], ["After customers outside China take the tools", "tot", e("asml_after_redirect"), 1],
-      ["Net change", "rc", function (y) { return eu("asml_after_redirect", y) - eu("asml_base", y); }, 2]]);
+      ["Yearly impact", "rc", net, 2]]);
     f.appendChild(el("div", "note", "Lost in China counts every blocked tool and half of the service at risk. The bill asks for a licence to service tools but does not presume a refusal, so the half is our estimate."));
     f.appendChild(el("h2", "", "China sales and what is at risk"));
     table("ASML sales to China in our outlook, €bn", [["Immersion tools", "kid", e("china_immersion"), 1], ["Dry, refurbished and metrology tools", "kid", function (y) { return dry.reduce(function (a, k) { return a + eu("china_" + k, y); }, 0); }, 1], ["Service", "kid", e("china_service"), 1], ["Total", "tot", e("china_total"), 1],
       ["Immersion tools, units", "rc", u("china_immersion"), 0], ["ArF dry, units", "rc", u("china_arf_dry"), 0], ["KrF, units", "rc", u("china_krf"), 0], ["i-line, units", "rc", u("china_iline"), 0], ["Refurbished, units", "rc", u("china_refurbished"), 0]]);
     table("Sales at risk, €bn", [["Immersion tools", "kid", e("risk_immersion"), 1], ["Other tools for restricted fabs", "kid", e("risk_other_systems"), 1], ["Service", "kid", e("risk_service"), 1], ["Total", "tot", e("risk_total"), 1], ["Immersion tools blocked, units", "rc", u("risk_immersion"), 0]]);
     f.appendChild(el("h2", "", "Who takes the freed tools"));
+    var by = Object.keys(M).filter(function (k) { return k.indexOf("redirect_buyer:") === 0 && ys.some(function (y) { return un(k, y); }); }).sort(function (a, b) { return Math.max(un(b, ys[0]), un(b, ys[1])) - Math.max(un(a, ys[0]), un(a, ys[1])); });
+    table("China's immersion slots and who takes them, units", [["Blocked in China", "sub", u("risk_immersion"), 0]].concat(by.map(function (k) { return [k.slice(15), "kid", u(k), 3]; }), [["Total outside China", "tot", u("redirect_tools"), 3], ["Blocked tools with no buyer", "rc", function (y) { return un("risk_immersion", y) - Math.max(0, un("redirect_tools", y)); }, 0]]));
     var ms = Object.keys(M).filter(function (k) { return k.indexOf("redirect_model:") === 0; }), px = function (l, y) { return un(l, y) ? 1000 * eu(l, y) / un(l, y) : 0; };
-    table("Extra immersion tools outside China, units", ms.reverse().map(function (k) { return [k.slice(15).replace("NXT next (330 wph)", "Next NXT model, 330 wph"), "kid", u(k), 3]; }).concat([["Total outside China", "sub", u("redirect_tools"), 3], ["Average price, €m", "kid", function (y) { return px("redirect_tools", y); }, 1, false], ["China's NXT:1980Di, €m", "kid", function (y) { return px("china_immersion", y); }, 1, false]]));
+    table("What they buy instead, units", ms.reverse().map(function (k) { return [k.slice(15).replace("NXT next (330 wph)", "Next NXT model, 330 wph"), "kid", u(k), 3]; }).concat([["Total outside China", "sub", u("redirect_tools"), 3], ["Average price, €m", "kid", function (y) { return un("redirect_tools", y) > 0 ? px("redirect_tools", y) : 0; }, 1], ["China's NXT:1980Di, €m", "kid", function (y) { return px("china_immersion", y); }, 1]]));
     f.appendChild(el("div", "note", "Fabs outside China want more immersion tools than ASML can build in 2027 and 2028, so they can take every tool China cannot. They pay more because they buy newer, faster models. By 2029 they have caught up, and they need slightly fewer tools than before because some arrived early. The count comes from running the fab model again with China stopped."));
 
     f.appendChild(el("h2", "", "What the Act does"));
