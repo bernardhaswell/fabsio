@@ -484,6 +484,9 @@ def build_revenue(exports):
             (quarters if "Q" in p else years).append(p)
         periods[p]["lines"][r["line"]] = [num(r["units"]), num(r["revenue_eur_m"]), num(r["price_eur_m"])]
     models, wph = {}, {r["model"]: r["wph"] for r in read_csv(os.path.join(ROOT, "assumptions", "asml_tool_prices.csv"))}
+    for r in read_csv(os.path.join(exports, "v3_euv_tool_register.csv")):   # a model sold with and without its upgrade shows both speeds
+        if r["install_quarter"].startswith("4Q27") and r["model"] in wph and r["spec_wph"] and float(r["spec_wph"]) < float(wph[r["model"]].split("–")[-1]):
+            wph[r["model"]] = r["spec_wph"].split(".")[0] + "–" + wph[r["model"]].split("–")[-1]
     for r in read_csv(os.path.join(exports, "v3_asml_revenue_by_model.csv")):
         m = models.setdefault(r["model"], {"family": r["family"], "wph": wph.get(r["model"]), "p": {}})
         m["p"][r["period"]] = [num(r["units"]), num(r["price_eur_m"]), num(r["revenue_eur_m"])]

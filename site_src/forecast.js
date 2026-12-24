@@ -512,6 +512,10 @@
     var rev = function (n, l, cls) { return { n: n, d: 1, cls: cls || "kid", f: function (p) { return bn(revVal(p, l, 1)); } }; };
     var un = function (n, l, cls) { return { n: n, d: 0, cls: cls || "kid", f: function (p) { return revVal(p, l, 0); } }; };
     var pr = function (n, l) { return { n: n, d: 1, cls: "kid", f: function (p) { return revVal(p, l, 2); } }; };
+    var hp = function (n) { return { n: n, d: 1, cls: "kid", f: function (p) { // High-NA: the model price in years ASML reported, else sales divided by units
+      if (R.p[p].status === "reported") for (var m in R.models) if (R.models[m].family === "euv_hna" && R.models[m].p[p]) return R.models[m].p[p][1];
+      return revVal(p, "euv_hna", 2);
+    } }; };
     var grow = function (list, step) { return { n: "Growth on the year before", pc: 1, cls: "rc", f: function (p) { var i = list.indexOf(p) - step; return i < 0 ? null : 100 * (revVal(p, "total", 1) / revVal(list[i], "total", 1) - 1); } }; };
     var lines = [["EUV Low-NA", "euv_lna"], ["EUV High-NA", "euv_hna"], ["ArF immersion", "arfi"], ["ArF dry", "arf_dry"], ["KrF", "krf"], ["i-line", "iline"]];
     var mp = ["2024", "2025", "4Q26", "1Q27", "2Q27", "3Q27", "4Q27", "2028", "2029", "2030"], ay = ["4Q26", "2027", "2028", "2029", "2030"], ms = Object.keys(R.models).sort(function (a, b) { var o = ["euv_lna", "euv_hna", "arfi", "arf_dry", "krf", "iline", "refurbished"], d = o.indexOf(R.models[a].family) - o.indexOf(R.models[b].family), w = function (m) { return m.replace(" next", ":9"); }; return d || (w(a) < w(b) ? -1 : 1); });
@@ -527,19 +531,21 @@
       return out;
     };
     f.appendChild(revTable("Price per tool model, €m", mp, mrow(1, 0)));
-    f.appendChild(el("div", "note", "Within Low-NA and immersion, a tool's price rises in line with its wafers per hour. High-NA starts from the average ASML reported for 1H26 and stays close to it. Low-NA prices also go by order date: an NXE:3800E is €" + R.models["NXE:3800E"].p["4Q26"][1] + "m with the productivity upgrade and €" + R.models["NXE:3800E"].p["4Q27"][1] + "m on average if ordered from 3Q26, when prices rise but we assume only half are sold with the upgrade. That reaches sales from 3Q27. ASML does not publish prices by model, so these are estimates, except High-NA in 2024 and 2025 and the dry and refurbished tools in those years, which are ASML's sales divided by units. A dash means none sold, or no separate price known."));
+    f.appendChild(el("div", "note", "Within Low-NA and immersion, a tool's price rises in line with its wafers per hour. Low-NA prices also go up for tools ordered from 3Q26, which reaches sales from 3Q27. The NXE:3800E then shows an average, because only some are sold with the productivity upgrade. Immersion prices rise from 4Q26. ASML does not publish prices by model, so these are estimates. For dry and refurbished tools, 2024 and 2025 are ASML's sales divided by units. A dash means none sold, or no separate price known."));
     f.appendChild(revTable("Tools sold per model, units", ay, mrow(0, 0), false));
     f.appendChild(revTable("Revenue per tool model, €bn", ay, mrow(2, 2, 1000), false));
     var qe = R.quarters.filter(function (p) { return +p.slice(2) >= 25 && +p.slice(2) <= 27; }), share = function (l) { return { n: "Share of system sales", pc: 1, cls: "rc", plain: 1, f: function (p) { var a = revVal(p, l, 1), b = revVal(p, "systems", 1); return b ? 100 * a / b : null; } }; };
     var pq = function (n, l) { return [rev(n + ", €bn", l, "sub"), un("Tools sold", l), pr("Average price, €m", l), share(l)]; };
     f.appendChild(revTable("EUV and immersion revenue against average price, by quarter", qe, pq("EUV", "euv").concat(pq("Immersion", "arfi"))));
-    f.appendChild(revTable("Revenue by line, €bn", ys, lines.map(function (x) { return rev(x[0], x[1]); }).concat([rev("Metrology and inspection", "metrology"), rev("Refurbished tools, from 4Q26", "refurbished"),
+    f.appendChild(el("div", "note", "For the 2027 quarters, system sales other than EUV and immersion are spread evenly over the year."));
+    f.appendChild(revTable("Revenue by line, €bn", ys, lines.map(function (x) { return rev(x[0], x[1]); }).concat([rev("Metrology and inspection", "metrology"), rev("Refurbished tools not in the lines above", "refurbished"),
       rev("= Net system sales", "systems", "sub"), rev("Service and upgrades (installed base)", "installed_base"), rev("= Total net sales", "total", "tot grand"), grow(ys, 1)])));
-    f.appendChild(el("div", "note", "ASML counts refurbished tools inside its technology lines and only gives their total, so up to 3Q26 they sit in the lines above. From 4Q26 the lines are new tools and refurbished tools have their own row."));
+    f.appendChild(el("div", "note", "ASML counts refurbished tools inside its technology lines and only gives their total, so up to 3Q26 they sit in the lines above. From 4Q26 the lines are new tools and refurbished tools have their own row, so its 2026 figure is the fourth quarter only. The next table has the full year."));
     f.appendChild(revTable("New and refurbished tools", ys, [un("New tools, units", "new_systems"), un("Refurbished tools, units", "used_systems"), un("= Tools sold, units", "systems", "sub"),
-      { n: "New tools, €bn", d: 1, cls: "kid", f: function (p) { return bn(revVal(p, "new_systems", 1)); } }, { n: "Refurbished tools, €bn", d: 2, cls: "kid", f: function (p) { return bn(revVal(p, "used_systems", 1)); } },
+      { n: "New tools, €bn", d: 1, cls: "kid", f: function (p) { return bn(revVal(p, "new_systems", 1)); } }, { n: "All refurbished tools, €bn", d: 2, cls: "kid", f: function (p) { return bn(revVal(p, "used_systems", 1)); } },
       pr("Price of a refurbished tool, €m", "used_systems")]));
-    f.appendChild(revTable("Units and price by tool type", ys, lines.map(function (x) { return un(x[0] + ", units", x[1]); }).concat(lines.map(function (x) { return pr(x[0] + ", €m each", x[1]); })), false));
+    f.appendChild(revTable("Units and price by tool type", ys, lines.map(function (x) { return un(x[0] + ", units", x[1]); }).concat(lines.map(function (x) { return x[1] === "euv_hna" ? hp(x[0] + ", €m each") : pr(x[0] + ", €m each", x[1]); })), false));
+    f.appendChild(el("div", "note", "ASML's reported High-NA sales for 2024 and 2025 work out lower per system than the price shown. Reported sales are not changed."));
     var qt = R.quarters.filter(function (p) { return R.p[p].lines.total; }), q = qt.slice(-12);
     f.appendChild(revTable("Revenue by quarter, €bn", q, [rev("EUV", "euv"), rev("ArF immersion", "arfi"), rev("Other systems", "other_systems"), rev("= Net system sales", "systems", "sub"), rev("Service and upgrades (installed base)", "installed_base"),
       rev("= Total net sales", "total", "tot grand"), { n: "Growth on the year before", pc: 1, cls: "rc", f: grow(qt, 4).f }, un("New tools, units", "new_systems"), un("Refurbished tools, units", "used_systems")]));
@@ -561,14 +567,16 @@
     var hz = el("div", "hero");
     var SG = D.summary.grand, t5 = Y.length - 1;
     var mix = function (T) { var acc = {}; T.groups.forEach(function (g) { g.rows.forEach(function (r) { acc[r.name] = acc[r.name] || Y.map(function () { return 0; }); r.v.forEach(function (v, j) { acc[r.name][j] += v || 0; }); }); }); return acc; };
-    hz.innerHTML = '<div class="hl">ASML systems<span>EUV and immersion units by company, fab phase and model. History is ASML\'s reported shipments; the outlook follows fab demand.</span></div>' +
+    hz.innerHTML = '<div class="hl">ASML systems<span>EUV and immersion units by company, fab phase and model. History is the units ASML reported in sales; the outlook follows fab demand.</span></div>' +
       '<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
       [["EUV installs", fmt(sum6(SG.euv), "euv"), "units " + Y[0] + "–" + Y[t5], spark(SG.euv, "#3987e6", "bar", "euv")],
        ["High-NA", fmt(sum6(SG.hna), "euv"), "units " + Y[0] + "–" + Y[t5] + ", within the EUV total", spark(SG.hna, "#90d2ff", "bar", "euv")],
        ["Immersion installs", fmt(sum6(SG.arfi), "arfi"), "units " + Y[0] + "–" + Y[t5], spark(SG.arfi, "#dd8123", "bar", "arfi")]].map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + t[3] + "</div>"; }).join("") + "</div>";
     f.appendChild(hz);
-    var HS = D.history, hg = el("div", "charts one");
-    hg.appendChild(histChart("EUV Units, Reported and Outlook", "units a year", [{ name: "Low-NA", v: HS.lna, c: "#3987e6" }, { name: "High-NA", v: HS.hna, c: "#90d2ff" }], "euv"));
+    var HS = D.history, hg = el("div", "charts one"), RV = D.asml_revenue;
+    // EUV history as units in ASML's reported sales, the same as the revenue tables above
+    var sold = function (l, v) { return HS.years.map(function (y, j) { var p = RV && RV.p[y]; return p && p.status === "reported" ? p.lines[l][0] : v[j]; }); };
+    hg.appendChild(histChart("EUV Units, Reported and Outlook", "units a year", [{ name: "Low-NA", v: sold("euv_lna", HS.lna), c: "#3987e6" }, { name: "High-NA", v: sold("euv_hna", HS.hna), c: "#90d2ff" }], "euv"));
     hg.appendChild(histChart("Immersion Units, Reported and Outlook", "units a year", [{ name: "Immersion", v: HS.arfi, c: "#dd8123" }], "arfi"));
     f.appendChild(hg);
     var gm = el("div", "charts two"), em = mix(U.euv), am = mix(U.arfi);
@@ -1011,12 +1019,12 @@
     var lg = el("div", "lg"); if (!tip) lg.appendChild(el("span", "", '<i style="background:#5b5b63"></i>Reported'));
     series.forEach(function (s) { lg.appendChild(el("span", "", '<i style="background:' + s.c + '"></i>' + esc(s.name) + (series.length > 1 ? "" : " outlook"))); });
     card.appendChild(lg);
-    var W = 760, Hh = 210, L = 38, R = 6, T = 20, B = 22, pw = W - L - R, ph = Hh - T - B;
+    var W = narrow ? 400 : 760, Hh = narrow ? 230 : 210, L = narrow ? 30 : 38, R = 6, T = 20, B = 22, pw = W - L - R, ph = Hh - T - B;
     var step = niceStep(Math.max.apply(null, tot) * 1.1 / 4), nt = Math.ceil(Math.max.apply(null, tot) * 1.1 / step), mx = step * nt;
     var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + Hh); svg.setAttribute("class", "cv"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", title);
     function add(tag, at, par) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); (par || svg).appendChild(e); return e; }
-    for (var t = 0; t <= nt; t++) { var gy = T + ph - ph * t / nt; add("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: t ? "gl" : "bl" }); if (t % 2 === 0 || t === nt) { var tx = add("text", { x: L - 6, y: gy + 3.5, class: "ax", "text-anchor": "end" }); tx.textContent = tickFmt(step * t); } }
+    for (var t = 0; t <= nt; t++) { var gy = T + ph - ph * t / nt; add("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: t ? "gl" : "bl" }); var tx = add("text", { x: L - 6, y: gy + 3.5, class: "ax", "text-anchor": "end" }); tx.textContent = tickFmt(step * t); }
     var band = pw / ys.length, bw = Math.min(30, band * 0.58);
     var dx = L + band * nR; add("line", { x1: dx, x2: dx, y1: T - 8, y2: T + ph, class: "div" });
     var lt = add("text", { x: dx - 6, y: T - 8, class: "ax", "text-anchor": "end" }); lt.textContent = "Reported";
