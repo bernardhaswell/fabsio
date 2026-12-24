@@ -272,7 +272,8 @@ def build(exports, reg_dir):
     active = {(p["company"], p["node"]) for p in phases.values() if not is_empty(p["v"])}
     for p in phases.values():
         # a node whose only fab starts in the last year shown still gets its line
-        if is_empty(p["v"]) and ((p["company"], p["node"]) in active or not starts_in_view(p)):
+        pilot = reg.get(p["id"], {}).get("status", "").startswith("Pilot")   # listed though it has no capacity or tools
+        if is_empty(p["v"]) and not pilot and ((p["company"], p["node"]) in active or not starts_in_view(p)):
             continue
         g = reg.get(p["id"], {})
         china = bool(g.get("_china")) or g.get("country") == "China"

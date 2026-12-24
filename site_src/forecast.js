@@ -114,7 +114,7 @@
           var v = r[c[0]] || "";
           if (c[0] === "fab" && /unannounced/i.test(v)) v = esc(v) + '<span class="tag">est.</span>'; else v = esc(v);
           if (c[0] === "fab") v += '<span class="ph">' + [r.phase, r.loc, r.status].filter(Boolean).map(esc).join(" · ") + "</span>" + (r.buyer ? '<span class="ph">' + esc(r.buyer) + "</span>" : "");
-          if (c[0] === "hvm") v = '<span class="ft">' + esc(r.ft || "–") + "</span> → " + esc(r.hvm || "–");
+          if (c[0] === "hvm") v = !r.ft && !r.hvm && /^Pilot/.test(r.status) ? '<span class="ft">' + esc(r.status) + "</span>" : '<span class="ft">' + esc(r.ft || "–") + "</span> → " + esc(r.hvm || "–");
           if (c[0] === "node") v = esc(r.node);
           tr.appendChild(el("td", "l " + c[2] + (i === 0 ? " stick" : ""), v));
         });
