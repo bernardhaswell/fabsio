@@ -509,13 +509,6 @@
     g.appendChild(histChart("ASML Revenue by Line", "€bn a year", [{ name: "EUV", v: euv, c: "#3987e6" }, { name: "Immersion", v: arfi, c: "#dd8123" }, { name: "Dry and refurbished tools", v: sys, c: "#b9a5f5" }, { name: "Metrology and inspection", v: met, c: "#d2699e" }, { name: "Service and upgrades", v: ib, c: "#2fa58a" }], null, "bn"));
     g.appendChild(histChart("Refurbished Tools Sold", "units a year", [{ name: "Refurbished", v: ys.map(function (y) { return revVal(y, "used_systems", 0); }), c: "#b9a5f5" }], null));
     f.appendChild(g);
-    var qa = R.quarters.filter(function (p) { return +p.slice(2) >= 24; }), ax = { x: qa, n: qa.indexOf("4Q26") }, qv = function (l, k) { return qa.map(function (p) { return revVal(p, l, k); }); };
-    [["EUV", "euv", "#3987e6"], ["Immersion", "arfi", "#dd8123"]].forEach(function (x) {
-      var h = el("div", "charts two");
-      h.appendChild(histChart(x[0] + " Revenue", "€bn a quarter", [{ name: x[0], v: qv(x[1], 1).map(bn), c: x[2] }], null, "bn", ax));
-      h.appendChild(histChart(x[0] + " Average Price", "€m per tool: revenue divided by tools sold", [{ name: x[0], v: qv(x[1], 2), c: x[2] }], "cap", "€m", ax));
-      f.appendChild(h);
-    });
     var rev = function (n, l, cls) { return { n: n, d: 1, cls: cls || "kid", f: function (p) { return bn(revVal(p, l, 1)); } }; };
     var un = function (n, l, cls) { return { n: n, d: 0, cls: cls || "kid", f: function (p) { return revVal(p, l, 0); } }; };
     var pr = function (n, l) { return { n: n, d: 1, cls: "kid", f: function (p) { return revVal(p, l, 2); } }; };
@@ -529,12 +522,12 @@
         if (k !== 1 && !ay.some(function (p) { return R.models[m].p[p]; })) return;
         var M = R.models[m], fam = MN[m] ? "arf_dry" : M.family;
         if (fam !== last) { out.push({ n: HD[fam], cls: "sub", blank: 1, f: function () { return null; } }); last = fam; }
-        out.push({ n: MN[m] || m, d: MN[m] && k === 1 ? 1 : d, cls: "kid", f: function (p) { if (MN[m] && k === 1 && p < "2026" && p[0] === "2") return revVal(p, m === "refurbished" ? "used_systems" : m, 2); var x = M.p[p] || (MN[m] && k === 1 && M.p["20" + p.slice(2)]); return x ? x[k] / (scale || 1) : null; } });
+        out.push({ n: MN[m] || m + (k === 1 && m.indexOf("wph") < 0 ? ", " + M.wph + " wph" : ""), d: MN[m] && k === 1 ? 1 : d, cls: "kid", f: function (p) { if (MN[m] && k === 1 && p < "2026" && p[0] === "2") return revVal(p, m === "refurbished" ? "used_systems" : m, 2); var x = M.p[p] || (MN[m] && k === 1 && M.p["20" + p.slice(2)]); return x ? x[k] / (scale || 1) : null; } });
       });
       return out;
     };
     f.appendChild(revTable("Price per tool model, €m", mp, mrow(1, 0)));
-    f.appendChild(el("div", "note", "EUV prices go by order date. An NXE:3800E is €" + R.models["NXE:3800E"].p["4Q26"][1] + "m with the productivity upgrade and €" + R.models["NXE:3800E"].p["4Q27"][1] + "m if ordered from 3Q26, which reaches sales from 3Q27. ASML does not publish prices by model, so these are estimates, except High-NA in 2024 and 2025 and the dry and refurbished tools in those years, which are ASML's sales divided by units. A dash means none sold, or no separate price known."));
+    f.appendChild(el("div", "note", "Within Low-NA, High-NA and immersion, a tool's price rises in line with its wafers per hour. High-NA starts from a higher base. Low-NA prices also go by order date: an NXE:3800E is €" + R.models["NXE:3800E"].p["4Q26"][1] + "m with the productivity upgrade and €" + R.models["NXE:3800E"].p["4Q27"][1] + "m if ordered from 3Q26, which reaches sales from 3Q27. ASML does not publish prices by model, so these are estimates, except High-NA in 2024 and 2025 and the dry and refurbished tools in those years, which are ASML's sales divided by units. A dash means none sold, or no separate price known."));
     f.appendChild(revTable("Tools sold per model, units", ay, mrow(0, 0), false));
     f.appendChild(revTable("Revenue per tool model, €bn", ay, mrow(2, 2, 1000), false));
     var qe = R.quarters.filter(function (p) { return +p.slice(2) >= 25 && +p.slice(2) <= 27; }), share = function (l) { return { n: "Share of system sales", pc: 1, cls: "rc", plain: 1, f: function (p) { var a = revVal(p, l, 1), b = revVal(p, "systems", 1); return b ? 100 * a / b : null; } }; };
@@ -1009,8 +1002,8 @@
   // reported history then the outlook, on one axis per tool family
   // reported years in a chart with several lines: same hue, darker
   function mute(c) { var n = parseInt(c.slice(1), 16); return "rgb(" + [n >> 16, n >> 8 & 255, n & 255].map(function (v) { return Math.round(v * 0.62); }).join(",") + ")"; }
-  function histChart(title, sub, series, kind, tip, ax) { // ax = {x: quarter labels, n: how many are reported}
-    var ys = ax ? ax.x : D.history.years, nR = ax ? ax.n : ys.indexOf(Y[0]) + 1;
+  function histChart(title, sub, series, kind, tip) {
+    var ys = D.history.years, nR = ys.indexOf(Y[0]) + 1;
     var card = el("div", "chart wide");
     var tot = ys.map(function (y, j) { return series.reduce(function (a, s) { return a + (s.v[j] || 0); }, 0); });
     card.appendChild(el("div", "ct", '<span class="cn">' + esc(title) + '</span><span class="cs">' + esc(sub) + "</span>"));
@@ -1038,10 +1031,10 @@
         acc += v;
       });
       var lb = add("text", { x: cx, y: T + ph - ph * tot[j] / mx - 6, class: "vl" + (j === ys.length - 1 ? " last" : ""), "text-anchor": "middle" }); lb.textContent = fmt(tot[j], kind);
-      var yl = add("text", { x: cx, y: Hh - 6, class: "ax", "text-anchor": "middle" }); yl.textContent = ax ? (String(y)[0] === "1" ? y : "") : "’" + String(y).slice(2);
+      var yl = add("text", { x: cx, y: Hh - 6, class: "ax", "text-anchor": "middle" }); yl.textContent = "’" + String(y).slice(2);
       var hit = add("rect", { x: cx - band / 2, y: T, width: band, height: ph, fill: "transparent" });
       hit.addEventListener("mousemove", function (ev) {
-        tipShow(ev, '<div class="th">' + y + " · " + (rep ? "reported" : !ax && y === Y[0] + 1 ? "reported to 3Q26, outlook for 4Q" : "outlook") + "</div>" +
+        tipShow(ev, '<div class="th">' + y + " · " + (rep ? "reported" : y === Y[0] + 1 ? "reported to 3Q26, outlook for 4Q" : "outlook") + "</div>" +
           series.filter(function (s) { return s.v[j]; }).map(function (s) { return '<div class="tr"><i style="background:' + s.c + '"></i><span>' + esc(s.name) + "</span><b>" + fmt(s.v[j], kind) + "</b></div>"; }).join("") +
           (series.length > 1 ? '<div class="tr tt"><span>Total</span><b>' + fmt(tot[j], kind) + " " + (tip || "units") + "</b></div>" : ""));
         svg.classList.add("hov"); gq.classList.add("on");

@@ -483,9 +483,9 @@ def build_revenue(exports):
             periods[p] = {"status": r["status"], "lines": {}}
             (quarters if "Q" in p else years).append(p)
         periods[p]["lines"][r["line"]] = [num(r["units"]), num(r["revenue_eur_m"]), num(r["price_eur_m"])]
-    models = {}
+    models, wph = {}, {r["model"]: r["wph"] for r in read_csv(os.path.join(ROOT, "assumptions", "asml_tool_prices.csv"))}
     for r in read_csv(os.path.join(exports, "v3_asml_revenue_by_model.csv")):
-        m = models.setdefault(r["model"], {"family": r["family"], "p": {}})
+        m = models.setdefault(r["model"], {"family": r["family"], "wph": wph.get(r["model"]), "p": {}})
         m["p"][r["period"]] = [num(r["units"]), num(r["price_eur_m"]), num(r["revenue_eur_m"])]
     guide = {r["item"]: num(r["4Q26"]) for r in read_csv(os.path.join(ROOT, "assumptions", "asml_revenue_inputs.csv")) if r["group"] == "guidance"}
     return {"years": sorted(years), "quarters": sorted(quarters, key=lambda q: (q[2:], q[0])), "p": periods, "models": models, "guide": guide}
