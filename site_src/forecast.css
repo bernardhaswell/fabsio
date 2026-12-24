@@ -431,3 +431,12 @@ table.one.rv th.ol{color:var(--tx)}
 .charts.one+details.card{margin-top:14px}
 @media (max-width:800px){table.one.rv td.stick,table.one.rv th.stick{width:128px!important;min-width:128px!important;max-width:128px!important;white-space:normal;line-height:1.25}table.one.rv tr.kid td.stick{padding-left:14px}}
 table.one.rv thead th.stick{position:sticky;left:0;z-index:3;background:#121214}
+/* MATCH Act tab */
+.charts.mact{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sqs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-top:14px;align-content:start}
+.sqs i{aspect-ratio:1.5;border-radius:2px}
+i.sh{box-shadow:inset 0 0 0 1.5px #8a8a92}i.so{background:#dd8123}i.de{background:#f5f5f7}
+.mlgd{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 24px;font-size:12px;color:var(--tx2)}.mlgd i{display:inline-block;width:13px;height:9px;border-radius:2px;margin-right:6px}
+.mactx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 28px;margin:4px 0 24px}
+.mactx b{font-size:14px;font-weight:650}.mactx p{margin:5px 0 0;color:var(--tx2);font-size:13.5px;line-height:1.5}
+@media (max-width:900px){.charts.mact,.mactx{grid-template-columns:minmax(0,1fr)}}

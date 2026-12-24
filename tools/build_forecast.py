@@ -347,6 +347,7 @@ def build(exports, reg_dir):
     return {
         "method": build_method(),
         "asml_units": asml_units, "asml_revenue": build_revenue(exports),
+        "match_act": build_match_act(exports),
         "history": build_history(exports), "arfi_split": build_arfi_split(exports),
         "changes": build_changes(reg_dir),
         "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -492,6 +493,17 @@ def build_revenue(exports):
         m["p"][r["period"]] = [num(r["units"]), num(r["price_eur_m"]), num(r["revenue_eur_m"])]
     guide = {r["item"]: num(r["4Q26"]) for r in read_csv(os.path.join(ROOT, "assumptions", "asml_revenue_inputs.csv")) if r["group"] == "guidance"}
     return {"years": sorted(years), "quarters": sorted(quarters, key=lambda q: (q[2:], q[0])), "p": periods, "models": models, "guide": guide}
+
+
+def build_match_act(exports):
+    """MATCH Act scenario (engine/match_act.py): {line: {year: [units, EUR m]}}, or None without the export."""
+    path = os.path.join(exports, "v3_match_act.csv")
+    if not os.path.exists(path):
+        return None
+    out = {}
+    for r in read_csv(path):
+        out.setdefault(r["line"], {})[r["year"]] = [int(r["units"]) if r["units"] else None, float(r["revenue_eur_m"])]
+    return out
 
 
 def build_history(exports):
