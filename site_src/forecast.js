@@ -419,8 +419,8 @@
       "</div>" +
       '<div class="rec"><div class="node"><b>Fab capacity</b><span>every phase, every quarter</span></div><div class="arw"><i></i><span>implies</span></div>' +
       '<div class="node"><b>Scanners needed</b><span>by model, from the process flow</span></div><div class="arw eq2"><i></i><span>must equal</span></div>' +
-      '<div class="node hi"><b>ASML units shipped</b><span>reported every quarter</span></div></div>' +
-      '<div class="cap">ASML is the only EUV supplier, so its reported shipments test our capacity data and its build limits cap the outlook.</div>';
+      '<div class="node hi"><b>ASML units sold</b><span>reported every quarter</span></div></div>' +
+      '<div class="cap">ASML is the only EUV supplier, so its reported sales test our capacity data and its build limits cap the outlook.</div>';
     f.appendChild(hero);
     f.appendChild(chartsBlock());
     var mp = fabMap(); if (mp) f.appendChild(mp);
@@ -470,6 +470,7 @@
       if (open) g.rows.forEach(function (r) { row("kid", esc(r.name), r.v); });
     });
     row("tot grand", "= Total", T.total);
+    (T.donated || []).forEach(function (r) { row("kid", esc(r.name) + " (donated, not in the total)", r.v); });
     tb.appendChild(body); wrap.appendChild(tb); d.appendChild(wrap); return d;
   }
 
@@ -527,7 +528,7 @@
         if (k !== 1 && !ay.some(function (p) { return R.models[m].p[p]; })) return;
         var M = R.models[m], fam = MN[m] ? "arf_dry" : M.family;
         if (fam !== last) { out.push({ n: HD[fam], cls: "sub", blank: 1, f: function () { return null; } }); last = fam; }
-        out.push({ n: MN[m] || m + (k === 1 && m.indexOf("wph") < 0 ? ", " + M.wph + " wph" : ""), d: MN[m] && k === 1 ? 1 : d, cls: "kid", f: function (p) { if (MN[m] && k === 1 && p < "2026" && p[0] === "2") return revVal(p, m === "refurbished" ? "used_systems" : m, 2); var x = M.p[p] || (MN[m] && k === 1 && M.p["20" + p.slice(2)]); return x ? x[k] / (scale || 1) : null; } });
+        out.push({ n: MN[m] || m + (k === 1 && M.wph && m.indexOf("wph") < 0 ? ", " + M.wph + " wph" : ""), d: MN[m] && k === 1 ? 1 : d, cls: "kid", f: function (p) { if (MN[m] && k === 1 && p < "2026" && p[0] === "2") return revVal(p, m === "refurbished" ? "used_systems" : m, 2); var x = M.p[p] || (MN[m] && k === 1 && M.p["20" + p.slice(2)]); return x ? x[k] / (scale || 1) : null; } });
       });
       return out;
     };
@@ -687,7 +688,7 @@
         return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + "</div>" + (i < 3 ? '<i class="nx"></i>' : "") + "</div>"; }).join("") +
         '</div><div class="cap">Every phase in the tracker runs this chain. Faster scanners shrink the fleet for the same wafers, which is why each tool is assigned its exact model by install date.</div></div>';
     })();
-    h += '<section><h2><span>' + (++sn) + '</span>Why scanners anchor the outlook</h2><p>The tracker is a capacity outlook for leading-edge logic and DRAM. Capacity is hard to observe directly: companies announce fabs, not wafer starts, and plans move. Lithography is the one step every advanced wafer repeats on every critical layer, and EUV scanners come from a single supplier that reports shipments each quarter. Because each phase\'s capacity implies a definite fleet of scanners, the two can be reconciled: our modelled fleet must equal what ASML actually shipped. That turns a public, audited unit count into a test of the capacity model, and ASML\'s production limits into a ceiling on how fast new capacity can arrive.</p></section>';
+    h += '<section><h2><span>' + (++sn) + '</span>Why scanners anchor the outlook</h2><p>The tracker is a capacity outlook for leading-edge logic and DRAM. Capacity is hard to observe directly: companies announce fabs, not wafer starts, and plans move. Lithography is the one step every advanced wafer repeats on every critical layer, and EUV scanners come from a single supplier that reports its sales each quarter. Because each phase\'s capacity implies a definite fleet of scanners, the two can be reconciled: our modelled fleet must equal what ASML booked as sold. That turns a public, audited unit count into a test of the capacity model, and ASML\'s production limits into a ceiling on how fast new capacity can arrive.</p></section>';
     h += '<section><h2><span>' + (++sn) + '</span>Capacity starts with the cleanroom</h2><p>A fab phase is first a building. Its cleanroom area is fixed when it is built, but how many wafers it can start depends on the node it runs. Each node\'s process flow sets how many tools of each type every thousand wafer starts need, and every tool takes floor space, so</p>' +
       eq(v("C") + "<sub>node</sub> = " + fr(v("A") + "<sub>cleanroom</sub>", "Σ<sub>" + v("k") + "</sub> " + v("n") + "<sub>" + v("k") + "</sub> · " + v("f") + "<sub>" + v("k") + "</sub>")) +
       '<p>where ' + v("n") + '<sub>' + v("k") + '</sub> is the count of tool type ' + v("k") + ' per kwpm and ' + v("f") + '<sub>' + v("k") + '</sub> its footprint. Newer nodes have longer flows, with more deposition, etch and lithography steps per wafer, so the same building holds less capacity at each shrink. A phase announced at a given size is therefore sized for its node: a cleanroom converted from an older node to a newer one loses wafer starts, even with no change in floor space.</p>' +

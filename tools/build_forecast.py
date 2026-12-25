@@ -200,7 +200,27 @@ def buyer_of(pid):
 BUYERS = None
 
 
-def row_out(p, reg, cr):
+def engine_yaml(key, default):
+    """One setting from the engine's assumptions, or the default without them."""
+    try:
+        import yaml
+        with open(os.path.join(ROOT, "assumptions", "engine_v3.yaml"), encoding="utf-8") as f:
+            return yaml.safe_load(f).get(key) or default
+    except Exception:
+        return default
+
+
+def donated_rows():
+    """Tools the maker gave away: installed, but never in its units or revenue."""
+    out = []
+    for t in engine_yaml("donated_tools", []):
+        i = yidx(t["quarter"])
+        if i is not None:
+            out.append({"name": t["name"], "v": [t["units"] if j == i else 0 for j in range(len(YEARS))]})
+    return out
+
+
+def row_out(p, reg, cr, shown=engine_yaml("first_tool_shown", {})):
     g = reg.get(p["id"], {})
     loc = ", ".join(x for x in (g.get("city", ""), g.get("country", "")) if x and x != "TBA")
     fab = p["fab"] or g.get("fab", "")
@@ -209,7 +229,7 @@ def row_out(p, reg, cr):
     c = cr.get(p["id"], {})
     return {
         "fab": fab, "loc": loc, "phase": p["phase"], "node": p["node"],
-        "status": g.get("status", ""), "ft": p["first_tool"], "hvm": p["hvm"],
+        "status": g.get("status", ""), "ft": shown.get(p["id"], p["first_tool"]), "hvm": p["hvm"],
         "cr": c.get("cr_sqft") or c.get("cleanroom_sqft") or "",
         "buyer": "Tool buyer not disclosed" if g.get("_china") and any(p["v"]["arfi"])
                  and buyer_of(p["id"]) == "Buyer not disclosed" else "",
@@ -446,6 +466,7 @@ def build_asml(exports, phases, buckets, annual):
         if i is not None:
             euv.append((r["company"] or r["phase_id"].replace("bucket:", ""), r["model"], i))
     euv_tab = table(euv, {}, pref, [])
+    euv_tab["donated"] = donated_rows()
 
     arfi = []
     for r in read_csv(os.path.join(exports, "v3_arfi_tool_register.csv")):
