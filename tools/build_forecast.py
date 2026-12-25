@@ -328,7 +328,9 @@ def build(exports, reg_dir):
     for k, b in buckets.items():
         if b["label"] == "Intel" or is_empty(b["v"]):
             continue
-        other.append({"name": b["label"], "v": rnd(b["v"])})
+        # a company's own research line says so, or it reads as a second line for the whole company
+        name = b["label"] + " R&D" if b["fab"].startswith("R&D") else b["label"]
+        other.append({"name": name, "v": rnd(b["v"])})
     other_total = zero()
     for o in other:
         add(other_total, o["v"])
