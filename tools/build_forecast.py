@@ -329,7 +329,8 @@ def build(exports, reg_dir):
         if b["label"] == "Intel" or is_empty(b["v"]):
             continue
         # a company's own research line says so, or it reads as a second line for the whole company
-        name = b["label"] + " R&D" if b["fab"].startswith("R&D") else b["label"]
+        name = b["label"] + " R&D" if b["fab"].startswith("R&D") else \
+            f"{b['label']} {b['fab']} {b['phase']}" if b["fab"] else b["label"]
         other.append({"name": name, "v": rnd(b["v"])})
     other_total = zero()
     for o in other:
@@ -486,7 +487,7 @@ def build_asml(exports, phases, buckets, annual):
         if b["label"] == "Intel" or not any(b["v"]["arfi"]):
             continue
         if b["label"] in placed:
-            tot[b["label"]] = b["v"]["arfi"]
+            tot[b["label"]] = [x + y for x, y in zip(tot.get(b["label"], [0.0] * len(YEARS)), b["v"]["arfi"])]
         else:
             extra.append((b["label"], b["v"]["arfi"]))
     arfi_tab = table(arfi, tot, pref, extra)
