@@ -587,6 +587,34 @@
     return f;
   }
 
+  // ASML sales by region: product (system) sales, total net sales, and service as the difference
+  function regionBlock() {
+    var f = document.createDocumentFragment(), G = D.asml_revenue && D.asml_revenue.regions; if (!G) return f;
+    var ys = D.asml_revenue.years, C = { "US": "#2a71e5", "Europe": "#9cc4f2", "Japan": "#d2699e", "Taiwan": "#2dadc3", "South Korea": "#6d52bc", "China": "#d64a33", "Other": "#8a8a94" };
+    var val = function (m, g, y) { var x = G.p[y] && G.p[y][m]; return x ? x[g] : null; };
+    var svc = function (g, y) { var s = val("systems", g, y); return s == null ? null : val("total", g, y) - s; };
+    var sum = function (get) { return function (y) { var t = 0, any = false; G.names.forEach(function (g) { var v = get(g, y); if (v != null) { t += v; any = true; } }); return any ? t : null; }; };
+    var rows = function (get, label) { var t = sum(get);
+      return G.names.map(function (g) { return { n: g, d: 1, cls: "kid", f: function (y) { return bn(get(g, y)); } }; }).concat([{ n: "= " + label, d: 1, cls: "tot grand", f: function (y) { return bn(t(y)); } }]); };
+    var shares = function (get) { var t = sum(get);
+      return G.names.map(function (g) { return { n: g, pc: 1, plain: 1, cls: "kid", f: function (y) { return t(y) ? 100 * get(g, y) / t(y) : null; } }; }); };
+    var sysv = function (g, y) { return val("systems", g, y); }, totv = function (g, y) { return val("total", g, y); };
+    f.appendChild(el("h2", "", "ASML sales by region"));
+    f.appendChild(el("div", "note", "Where the customer's fab is, not where the customer is based. Product sales are new and refurbished systems; total net sales add service and upgrades. Up to 2025 the figures are ASML's own. 2026 is ASML's to 3Q26 for product sales and to 2Q26 for total net sales, and our outlook after that."));
+    var g = el("div", "charts one");
+    g.appendChild(histChart("Product Sales by Region", "€bn a year, from 2021", G.names.map(function (n) { return { name: n, v: ys.map(function (y) { return bn(sysv(n, y)) || 0; }), c: C[n] }; }), null, "bn"));
+    g.appendChild(histChart("Total Net Sales by Region", "€bn a year", G.names.map(function (n) { return { name: n, v: ys.map(function (y) { return bn(totv(n, y)) || 0; }), c: C[n] }; }), null, "bn"));
+    f.appendChild(g);
+    f.appendChild(revTable("Product sales by region, €bn", ys, rows(sysv, "Net system sales")));
+    f.appendChild(revTable("Total net sales by region, €bn", ys, rows(totv, "Total net sales")));
+    f.appendChild(revTable("Share of product sales", ys, shares(sysv), false));
+    f.appendChild(revTable("Share of total net sales", ys, shares(totv), false));
+    f.appendChild(revTable("Service and upgrades by region, €bn", ys, rows(svc, "Service and upgrades"), false));
+    f.appendChild(el("div", "note", "Europe includes Israel, as in ASML's reports. Other is Singapore, the rest of Asia and, in the outlook, NAND, mature and specialty fabs outside China that we do not place in a country. ASML gives product sales by region as whole percentages, so small regions are rounded. We have no product split for 2019 and 2020."));
+    f.appendChild(el("div", "note", "In the outlook each EUV and immersion tool counts at its own price in the country of its fab. Fabs not yet announced count in the company's home country, which matters most in 2030. Dry, KrF, i-line, refurbished and metrology sales are our estimate: China keeps its 2026 share, and the rest follow immersion sales."));
+    return f;
+  }
+
   // ---------- MATCH Act scenario (engine/match_act.py). The base outlook elsewhere on the site does not change.
   function matchView() {
     var f = document.createDocumentFragment(), M = D.match_act; if (!M) return f;
@@ -644,6 +672,7 @@
   function asmlView() {
     var f = document.createDocumentFragment(), U = D.asml_units;
     f.appendChild(revenueBlock());
+    f.appendChild(regionBlock());
     if (narrow) setTimeout(function () { document.querySelectorAll("table.rv").forEach(function (t) { t.parentNode.scrollLeft = t.scrollWidth; }); }, 0); // phone: start at the outlook years
     var hz = el("div", "hero");
     var SG = D.summary.grand, t5 = Y.length - 1;

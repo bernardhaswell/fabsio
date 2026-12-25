@@ -534,7 +534,14 @@ def build_revenue(exports):
         m = models.setdefault(r["model"], {"family": r["family"], "wph": wph.get(r["model"]), "p": {}})
         m["p"][r["period"]] = [num(r["units"]), num(r["price_eur_m"]), num(r["revenue_eur_m"])]
     guide = {r["item"]: num(r["4Q26"]) for r in read_csv(os.path.join(ROOT, "assumptions", "asml_revenue_inputs.csv")) if r["group"] == "guidance"}
-    return {"years": sorted(years), "quarters": sorted(quarters, key=lambda q: (q[2:], q[0])), "p": periods, "models": models, "guide": guide}
+    regions, path = None, os.path.join(exports, "v3_asml_revenue_by_region.csv")
+    if os.path.exists(path):
+        regions = {"names": [], "p": {}}
+        for r in read_csv(path):
+            if r["region"] not in regions["names"]:
+                regions["names"].append(r["region"])
+            regions["p"].setdefault(r["period"], {}).setdefault(r["measure"], {})[r["region"]] = float(r["revenue_eur_m"])
+    return {"years": sorted(years), "quarters": sorted(quarters, key=lambda q: (q[2:], q[0])), "p": periods, "models": models, "guide": guide, "regions": regions}
 
 
 def build_match_act(exports):
