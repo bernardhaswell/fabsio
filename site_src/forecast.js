@@ -28,6 +28,7 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(x, k) {
     if (x == null || Math.abs(x) < 0.05) return "–";
+    if (k === "rev") return x.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); // revenue: always one decimal
     if (k === "cap") { var c = Math.round(x); return c === 0 ? "–" : c.toLocaleString("en-US"); }
     var r = Math.round(x * 10) / 10;
     return Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : r.toFixed(1);
@@ -540,14 +541,14 @@
     var from = ys.indexOf(String(Y[0])), cut = function (a) { return a.slice(from); }, add = function (a, b) { return a.map(function (x, j) { return x + b[j]; }); };
     var euv = add(yv("euv_lna"), yv("euv_hna")), tot = yv("total"), arfi = yv("arfi"), ib = yv("installed_base");
     var other = tot.map(function (t, j) { return t - euv[j] - arfi[j] - ib[j]; }), L = Y.length - 1;
-    var tile = function (k, a, c, s) { var v = cut(a); return '<div class="tile"><div class="k">' + k + '</div><div class="v">€' + fmt(v[0]) + "<em>→</em>" + fmt(v[L]) + '</div><div class="s">' + s + "</div>" + spark(v, c, "bar") + "</div>"; };
+    var tile = function (k, a, c, s) { var v = cut(a); return '<div class="tile"><div class="k">' + k + '</div><div class="v">€' + fmt(v[0], "rev") + "<em>→</em>" + fmt(v[L], "rev") + '</div><div class="s">' + s + "</div>" + spark(v, c, "bar", "rev") + "</div>"; };
     var hz = el("div", "hero");
     hz.innerHTML = '<div class="hl">ASML revenue<span>Tools installed times price per tool, plus service and upgrades. History is ASML\'s own reporting; EUV and immersion units come from the fabs in this tracker.</span></div><div class="tiles">' +
       tile("Total net sales", tot, "#a78bfa", "bn, " + Y[0] + " to " + Y[L]) + tile("EUV systems", euv, "#3987e6", "bn, Low-NA and High-NA") +
       tile("Immersion systems", arfi, "#dd8123", "bn, China and the rest") + tile("Service and upgrades", ib, "#2fa58a", "bn, on tools already installed") + "</div>";
     f.appendChild(hz);
     var g = el("div", "charts one"), met = yv("metrology"), sys = other.map(function (v, j) { return v - met[j]; });
-    g.appendChild(histChart("ASML Revenue by Line", "€bn a year", [{ name: "EUV", v: euv, c: "#3987e6" }, { name: "Immersion", v: arfi, c: "#dd8123" }, { name: "Dry and refurbished tools", v: sys, c: "#b9a5f5" }, { name: "Metrology and inspection", v: met, c: "#d2699e" }, { name: "Service and upgrades", v: ib, c: "#2fa58a" }], null, "bn"));
+    g.appendChild(histChart("ASML Revenue by Line", "€bn a year", [{ name: "EUV", v: euv, c: "#3987e6" }, { name: "Immersion", v: arfi, c: "#dd8123" }, { name: "Dry and refurbished tools", v: sys, c: "#b9a5f5" }, { name: "Metrology and inspection", v: met, c: "#d2699e" }, { name: "Service and upgrades", v: ib, c: "#2fa58a" }], "rev", "bn"));
     g.appendChild(histChart("Refurbished Tools Sold", "units a year", [{ name: "Refurbished", v: ys.map(function (y) { return revVal(y, "used_systems", 0); }), c: "#b9a5f5" }], null));
     f.appendChild(g);
     var rev = function (n, l, cls) { return { n: n, d: 1, cls: cls || "kid", f: function (p) { return bn(revVal(p, l, 1)); } }; };
@@ -571,10 +572,10 @@
       });
       return out;
     };
-    f.appendChild(revTable("Price per tool model, €m", mp, mrow(1, 0)));
+    f.appendChild(revTable("Price per tool model, €m", mp, mrow(1, 1)));
     f.appendChild(el("div", "note", "Within Low-NA and immersion, a tool's price rises in line with its wafers per hour. Low-NA prices also go up for tools ordered from 3Q26, which reaches sales from 3Q27. The NXE:3800E then shows an average, because only some are sold with the productivity upgrade. Immersion prices rise from 4Q26. ASML does not publish prices by model, so these are estimates. For dry and refurbished tools, 2024 and 2025 are ASML's sales divided by units. A dash means none sold, or no separate price known."));
     f.appendChild(revTable("Tools sold per model, units", ay, mrow(0, 0), false));
-    f.appendChild(revTable("Revenue per tool model, €bn", ay, mrow(2, 2, 1000), false));
+    f.appendChild(revTable("Revenue per tool model, €bn", ay, mrow(2, 1, 1000), false));
     var qe = R.quarters.filter(function (p) { return +p.slice(2) >= 25 && +p.slice(2) <= 27; }), share = function (l) { return { n: "Share of system sales", pc: 1, cls: "rc", plain: 1, f: function (p) { var a = revVal(p, l, 1), b = revVal(p, "systems", 1); return b ? 100 * a / b : null; } }; };
     var pq = function (n, l) { return [rev(n + ", €bn", l, "sub"), un("Tools sold", l), pr("Average price, €m", l), share(l)]; };
     f.appendChild(revTable("EUV and immersion revenue against average price, by quarter", qe, pq("EUV", "euv").concat(pq("Immersion", "arfi"))));
@@ -583,7 +584,7 @@
       rev("= Net system sales", "systems", "sub"), rev("Service and upgrades (installed base)", "installed_base"), rev("= Total net sales", "total", "tot grand"), grow(ys, 1)])));
     f.appendChild(el("div", "note", "ASML counts refurbished tools inside its technology lines and only gives their total, so up to 3Q26 they sit in the lines above. From 4Q26 the lines are new tools and refurbished tools have their own row, so its 2026 figure is the fourth quarter only. The next table has the full year."));
     f.appendChild(revTable("New and refurbished tools", ys, [un("New tools, units", "new_systems"), un("Refurbished tools, units", "used_systems"), un("= Tools sold, units", "systems", "sub"),
-      { n: "New tools, €bn", d: 1, cls: "kid", f: function (p) { return bn(revVal(p, "new_systems", 1)); } }, { n: "All refurbished tools, €bn", d: 2, cls: "kid", f: function (p) { return bn(revVal(p, "used_systems", 1)); } },
+      { n: "New tools, €bn", d: 1, cls: "kid", f: function (p) { return bn(revVal(p, "new_systems", 1)); } }, { n: "All refurbished tools, €bn", d: 1, cls: "kid", f: function (p) { return bn(revVal(p, "used_systems", 1)); } },
       pr("Price of a refurbished tool, €m", "used_systems")]));
     f.appendChild(revTable("Units and price by tool type", ys, lines.map(function (x) { return un(x[0] + ", units", x[1]); }).concat(lines.map(function (x) { return x[1] === "euv_hna" ? hp(x[0] + ", €m each") : pr(x[0] + ", €m each", x[1]); })), false));
     f.appendChild(el("div", "note", "ASML's reported High-NA sales for 2024 and 2025 work out lower per system than the price shown. Reported sales are not changed."));
@@ -593,7 +594,7 @@
     var G = R.guide, gr = function (a) { return Math.round(100 * (a("2026") / a("2025") - 1)); }, rv = function (l) { return function (p) { return revVal(p, l, 1) || 0; }; }, ev = function (p) { return rv("euv_lna")(p) + rv("euv_hna")(p); }, nx = function (p) { return rv("systems")(p) - ev(p); };
     var gt = function (p) { return "€" + (revVal(p, "total", 1) / 1000).toFixed(1) + "bn"; }, gd = el("details", "card"); gd.open = true;
     gd.innerHTML = '<summary><span class="chev">›</span>2026 against ASML\'s guidance</summary><div class="scroll"><table class="one u"><thead><tr><th class="l stick c-one"></th><th class="n">This tracker</th><th class="n">ASML</th></tr></thead><tbody>' +
-      [["4Q26 total net sales", gt("4Q26"), "€" + G.total_low / 1000 + "–" + G.total_high / 1000 + "bn"], ["2026 total net sales", gt("2026"), "€" + G.year_low / 1000 + "–" + G.year_high / 1000 + "bn"],
+      [["4Q26 total net sales", gt("4Q26"), "€" + fmt(G.total_low / 1000, "rev") + "–" + fmt(G.total_high / 1000, "rev") + "bn"], ["2026 total net sales", gt("2026"), "€" + fmt(G.year_low / 1000, "rev") + "–" + fmt(G.year_high / 1000, "rev") + "bn"],
        ["EUV growth", "+" + gr(ev) + "%", "over " + G.growth_euv + "%"], ["Non-EUV growth", "+" + gr(nx) + "%", "around " + G.growth_non_euv + "%"],
        ["Service and upgrades growth", "+" + gr(rv("installed_base")) + "%", "around " + G.growth_installed_base + "%"]].map(function (r) { return '<tr class="kid"><td class="l stick c-one">' + r[0] + '</td><td class="n">' + r[1] + '</td><td class="n">' + r[2] + "</td></tr>"; }).join("") + "</tbody></table></div>";
     f.appendChild(gd);
@@ -616,8 +617,8 @@
     f.appendChild(el("h2", "", "ASML sales by region"));
     f.appendChild(el("div", "note", "Where the customer's fab is, not where the customer is based. Product sales are new and refurbished systems; total net sales add service and upgrades. Up to 2025 the figures are ASML's own. 2026 is ASML's to 3Q26 for product sales and to 2Q26 for total net sales, and our outlook after that."));
     var g = el("div", "charts one");
-    g.appendChild(histChart("Product Sales by Region", "€bn a year, from 2021", G.names.map(function (n) { return { name: n, v: ys.map(function (y) { return bn(sysv(n, y)) || 0; }), c: C[n] }; }), null, "bn"));
-    g.appendChild(histChart("Total Net Sales by Region", "€bn a year", G.names.map(function (n) { return { name: n, v: ys.map(function (y) { return bn(totv(n, y)) || 0; }), c: C[n] }; }), null, "bn"));
+    g.appendChild(histChart("Product Sales by Region", "€bn a year, from 2021", G.names.map(function (n) { return { name: n, v: ys.map(function (y) { return bn(sysv(n, y)) || 0; }), c: C[n] }; }), "rev", "bn"));
+    g.appendChild(histChart("Total Net Sales by Region", "€bn a year", G.names.map(function (n) { return { name: n, v: ys.map(function (y) { return bn(totv(n, y)) || 0; }), c: C[n] }; }), "rev", "bn"));
     f.appendChild(g);
     f.appendChild(revTable("Product sales by region, €bn", ys, rows(sysv, "Net system sales")));
     f.appendChild(revTable("Total net sales by region, €bn", ys, rows(totv, "Total net sales")));
@@ -668,7 +669,7 @@
     table("China's immersion slots and who takes them, units", [["Blocked in China", "sub", u("risk_immersion"), 0]].concat(by.map(function (k) { return [k.slice(15).replace("Other fabs", "Other fabs (NAND, mature, specialty)"), "kid", u(k), 3]; }), [["Total outside China", "tot", u("redirect_tools"), 3], ["Blocked tools with no buyer", "rc", function (y) { return full(y) ? 0 : un("risk_immersion", y) - un("redirect_buyer:Other fabs", y); }, 0]]));
     var ms = Object.keys(M).filter(function (k) { return k.indexOf("redirect_model:") === 0; }), px = function (l, y) { return un(l, y) ? 1000 * eu(l, y) / un(l, y) : 0; };
     table("What they buy instead, units", ms.reverse().map(function (k) { return [k.slice(15).replace("NXT next (330 wph)", "Next NXT model, 330 wph"), "kid", u(k), 3]; }).concat([["Total outside China", "sub", u("redirect_tools"), 3], ["Average price, €m", "kid", function (y) { return px(full(y) ? "redirect_tools" : "redirect_buyer:Other fabs", y); }, 1], ["China's NXT:1980Di, €m", "kid", function (y) { return px("china_immersion", y); }, 1]]));
-    f.appendChild(el("div", "note", "Fabs outside China want more immersion tools than ASML can build in 2027 and 2028, so they can take every tool China cannot. They pay more because they buy newer, faster models. By 2029 the EUV customers have cleared their backlog, and they need fewer tools than before because some arrived early. Other fabs (NAND, mature, specialty) go from 10 tools a year to 15 in 2028 and 20 from 2029. The count comes from running the fab model again with China stopped."));
+    f.appendChild(el("div", "note", "Fabs outside China want more immersion tools than ASML can build in 2027 and 2028, so they can take every tool China cannot. They pay more because they buy newer, faster models. By 2029 the EUV customers have cleared their backlog, and they need fewer tools than before because some arrived early. Other fabs (NAND, mature, specialty) are assumed to buy 15 tools in 2028 and 20 a year from 2029. The count comes from running the fab model again with China stopped."));
 
     f.appendChild(el("h2", "", "What the Act does"));
     var t = el("div", "mactx"), pc = function (l) { return Math.round(M[l][ys[0]][1]); };
@@ -1149,7 +1150,7 @@
     var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + Hh); svg.setAttribute("class", "cv"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", title);
     function add(tag, at, par) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); (par || svg).appendChild(e); return e; }
-    for (var t = 0; t <= nt; t++) { var gy = T + ph - ph * t / nt; add("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: t ? "gl" : "bl" }); var tx = add("text", { x: L - 6, y: gy + 3.5, class: "ax", "text-anchor": "end" }); tx.textContent = tickFmt(step * t); }
+    for (var t = 0; t <= nt; t++) { var gy = T + ph - ph * t / nt; add("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: t ? "gl" : "bl" }); var tx = add("text", { x: L - 6, y: gy + 3.5, class: "ax", "text-anchor": "end" }); tx.textContent = kind === "rev" ? fmt(step * t, "rev") : tickFmt(step * t); }
     var band = pw / ys.length, bw = Math.min(30, band * 0.58);
     var dx = L + band * nR; add("line", { x1: dx, x2: dx, y1: T - 8, y2: T + ph, class: "div" });
     var lt = add("text", { x: dx - 6, y: T - 8, class: "ax", "text-anchor": "end" }); lt.textContent = "Reported";
