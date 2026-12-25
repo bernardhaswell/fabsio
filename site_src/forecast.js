@@ -466,6 +466,7 @@
     var wrap = namedTable(segRows, { name: "= Total tool installs", v: gt }, extra);
     card.appendChild(wrap); f.appendChild(card);
     f.appendChild(el("h2", "", "By company"));
+    f.appendChild(el("div", "note", "Each segment's own fabs. A company's NAND, mature and R&D tools are in the + rows above. The ASML tab has full company totals."));
     D.sections.forEach(function (s) {
       var d = el("details", "card"); d.open = true;
       d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(s.title) + ' by company'));
@@ -485,7 +486,7 @@
     var sum = T.years.map(function (y, j) { return T.rows.reduce(function (a, r) { return a + r.v[j]; }, 0); }), pre = T.rows.reduce(function (a, r) { return a + r.pre; }, 0);
     d.appendChild(el("div", "scroll", '<table class="mt"><thead><tr><th>Fab</th><th>Before 2019</th>' + T.years.map(function (y) { return "<th>" + y + "</th>"; }).join("") + "<th>Total</th></tr></thead><tbody>" +
       T.rows.map(function (r) { return row(r.name, r.pre, r.v, "kid"); }).join("") + row("Total", pre, sum, "tot") + "</tbody></table>"));
-    d.appendChild(el("div", "note", "Units a year. Our estimates from Chinese customs data by province, since neither ASML nor the owners publish them. Tools from 2019 count in ASML's totals above."));
+    d.appendChild(el("div", "note", "Units a year. Our estimates from Chinese customs data by province, since neither ASML nor the owners publish them. From 2019 they also count in each owner's immersion total above, while their sales count in China."));
     return d;
   }
 
