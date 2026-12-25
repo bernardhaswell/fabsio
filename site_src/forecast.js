@@ -378,7 +378,7 @@
     secs.forEach(function (s) { s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var k = grp(s, tb.company); gmax[k] = Math.max(gmax[k] || 0, Math.max.apply(null, tb.total.cap)); }); });
     secs.forEach(function (s) {
       f.appendChild(el("h2", "", (s.id === "logic" ? "Logic" : "DRAM") + " capacity by node, ex-China"));
-      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwpm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own." : "Year-end kwpm, newest node on top and lightest. Each node keeps the same shade in every chart, and all three share one scale."));
+      f.appendChild(el("div", "note", s.id === "logic" ? "Year-end kwpm, newest node on top. Intel and Samsung Foundry share a scale; TSMC has its own. N2/A16 is one line, as TSMC can run either on the same tools. N5 includes N4." : "Year-end kwpm, newest node on top and lightest. Each node keeps the same shade in every chart, and all three share one scale."));
       var g = el("div", "charts");
       s.tables.forEach(function (tb) { if (SKIP[tb.company]) return; var ser = tone(nodeSeries(tb), s.id === "dram" ? 290 : 255); if (ser.length) g.appendChild(stackChart(tb.company, "kwpm", ser, "kwpm", "cap", gmax[grp(s, tb.company)] * 1.08)); });
       f.appendChild(g);

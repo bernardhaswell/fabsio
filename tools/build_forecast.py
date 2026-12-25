@@ -33,7 +33,7 @@ LOGIC_FAMILIES = [
     ("A7", ["A7"]),
     ("A10", ["A10"]),
     ("A14", ["A14"]),
-    ("N2 / A16", ["N2", "A16"]),
+    ("N2/A16", ["N2", "A16"]),
     ("N3", ["N3"]),
     ("N5", ["N5"]),
     ("N7 / N6", ["N7", "N6"]),
@@ -51,6 +51,7 @@ LOGIC_FAMILIES = [
     ("Rapidus 1.4HP", ["Rapidus 1.4HP"]),
     ("Rapidus 2HP", ["Rapidus 2HP"]),
 ]
+NODE_SHOWN = {"N2": "N2/A16", "A16": "N2/A16"}   # TSMC can run either on the same lines, so capacity is one node
 DRAM_NODE_ORDER = ["0b", "0a", "1d", "1c", "1b", "1a", "1z"]
 
 LOGIC_COMPANIES = ["TSMC", "Intel", "TeraFab", "Samsung Foundry", "Rapidus"]
@@ -232,7 +233,7 @@ def row_out(p, reg, cr, shown=engine_yaml("first_tool_shown", {})):
         fab = unannounced_label(p)
     c = cr.get(p["id"], {})
     return {
-        "fab": fab, "loc": loc, "phase": PHASE_NOTES.get(p["id"], p["phase"]), "node": p["node"],
+        "fab": fab, "loc": loc, "phase": PHASE_NOTES.get(p["id"], p["phase"]), "node": NODE_SHOWN.get(p["node"], p["node"]),
         "status": g.get("status", ""), "ft": shown.get(p["id"], p["first_tool"]), "hvm": p["hvm"],
         "cr": c.get("cr_sqft") or c.get("cleanroom_sqft") or "",
         "buyer": "Tool buyer not disclosed" if g.get("_china") and any(p["v"]["arfi"])
