@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 
 YEARS = list(range(2025, 2031))
 METRICS = ["cap", "euv", "lna", "hna", "arfi"]
+FOREIGN = ("TSMC", "SK Hynix", "Samsung", "UMC")   # owners of fabs in China that are not Chinese
 
 # Node families for logic, newest first. Anything not listed becomes its own family.
 LOGIC_FAMILIES = [
@@ -389,7 +390,7 @@ def build(exports, reg_dir):
         "method": build_method(),
         "asml_units": asml_units, "asml_revenue": build_revenue(exports),
         "match_act": build_match_act(exports),
-        "history": build_history(exports), "arfi_split": build_arfi_split(exports),
+        "history": build_history(exports), "arfi_split": build_arfi_split(exports), "foreign_china": build_foreign_china(exports),
         "changes": build_changes(reg_dir),
         "built": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "years": YEARS, "sections": sections, "summary": summary,
@@ -574,10 +575,21 @@ def build_arfi_split(exports):
         y = 2000 + int(r["install_quarter"][-2:])
         if y > 2025:
             continue
-        g = "cn" if r["china"] else "oth" if r["company"].startswith("Other fabs") else "euv"
+        g = "fo" if r["china"] and r["company"].startswith(FOREIGN) else "cn" if r["china"] else "oth" if r["company"].startswith("Other fabs") else "euv"
         m = out.setdefault(y, {}).setdefault(g, {})
         m[r["model"]] = m.get(r["model"], 0) + 1
-    return [{"y": y, **{g: sorted(out[y].get(g, {}).items(), key=lambda kv: -kv[1]) for g in ("euv", "cn", "oth")}} for y in sorted(out)]
+    return [{"y": y, **{g: sorted(out[y].get(g, {}).items(), key=lambda kv: -kv[1]) for g in ("euv", "cn", "fo", "oth")}} for y in sorted(out)]
+
+
+def build_foreign_china(exports):
+    """Immersion tools at foreign-owned fabs in China by site: before 2019, then every year to 2030."""
+    years = list(range(2019, YEARS[-1] + 1))
+    reg = [r for r in read_csv(os.path.join(exports, "v3_arfi_tool_register.csv")) if r["china"] and r["company"].startswith(FOREIGN)]
+    rows = [{"name": s["site"], "pre": int(s["before_2019"]),
+             "v": [sum(r["phase_id"].startswith(tuple(s["phase_match"].split("|"))) and r["install_quarter"].endswith(str(y)[-2:]) for r in reg) for y in years]}
+            for s in read_csv(os.path.join(ROOT, "data", "registry", "china", "foreign_owned_arfi.csv"))]
+    assert sum(sum(r["v"]) for r in rows) == sum(2000 + int(r["install_quarter"][-2:]) <= years[-1] for r in reg), "a foreign-owned site in China has no row"
+    return {"years": years, "rows": rows}
 
 
 def build_changes(registry):

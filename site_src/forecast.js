@@ -474,6 +474,20 @@
     return f;
   }
 
+  function foreignChina() {
+    var T = D.foreign_china, d = el("details", "card"); d.open = true;
+    d.appendChild(el("summary", "", '<span class="chev">›</span>Foreign-owned fabs in China, immersion installs'));
+    var row = function (n, pre, v, cls) {
+      var s = pre; v.forEach(function (x) { s += x; });
+      return '<tr class="' + cls + '"><td style="text-align:left">' + esc(n) + "</td>" + [pre].concat(v, [s]).map(function (x) { return "<td>" + (x || "–") + "</td>"; }).join("") + "</tr>";
+    };
+    var sum = T.years.map(function (y, j) { return T.rows.reduce(function (a, r) { return a + r.v[j]; }, 0); }), pre = T.rows.reduce(function (a, r) { return a + r.pre; }, 0);
+    d.appendChild(el("div", "scroll", '<table class="mt"><thead><tr><th>Fab</th><th>Before 2019</th>' + T.years.map(function (y) { return "<th>" + y + "</th>"; }).join("") + "<th>Total</th></tr></thead><tbody>" +
+      T.rows.map(function (r) { return row(r.name, r.pre, r.v, "kid"); }).join("") + row("Total", pre, sum, "tot") + "</tbody></table>"));
+    d.appendChild(el("div", "note", "Units a year. Our estimates from Chinese customs data by province, since neither ASML nor the owners publish them. Tools from 2019 count in ASML's totals above."));
+    return d;
+  }
+
   function unitsTable(T, asmlRow, title) {
     var d = el("details", "card"); d.open = true;
     d.appendChild(el("summary", "", '<span class="chev">›</span>' + esc(title)));
@@ -698,6 +712,7 @@
     f.appendChild(el("div", "note", "Installs by company and exact tool model. ASML reports immersion units but not models, so the immersion models up to 3Q26 are our estimate."));
     f.appendChild(unitsTable(U.euv, U.asml.euv, "EUV (Low-NA and High-NA) installs"));
     f.appendChild(unitsTable(U.arfi, U.asml.arfi, "ArFi (immersion) installs"));
+    f.appendChild(foreignChina());
     return f;
   }
 
@@ -916,8 +931,8 @@
       '<p><b>How models are assigned.</b> ASML reports immersion units, not models. For 2019 to 2023, China\'s units and models follow the Center for Technology &amp; Statecraft counts. Every other split up to 3Q26 is our own estimate. Fabs outside China move from the NXT:2000i to the 2050i, 2100i and 2150i. From 2024 China takes the 1980 series, and we assume all of it is the Di (275 wafers an hour), in history and in the outlook. The faster Fi (330) has shipped since 2023, but ASML does not name its buyers, no published count puts it in China, and its licence status is not confirmed.</p>' +
       (function () {
         var cell = function (l) { var n = l.reduce(function (a, m) { return a + m[1]; }, 0); return "<td><b>" + n + "</b><br><small>" + l.map(function (m) { return m[1] + " " + m[0].replace("NXT:", ""); }).join(", ") + "</small></td>"; };
-        return '<table class="mt"><thead><tr><th>Year</th><th>EUV customers</th><th>China</th><th>Other fabs</th></tr></thead><tbody>' +
-          (D.arfi_split || []).map(function (r) { return "<tr><td>" + r.y + "</td>" + cell(r.euv) + cell(r.cn) + cell(r.oth) + "</tr>"; }).join("") + "</tbody></table>" +
+        return '<table class="mt"><thead><tr><th>Year</th><th>EUV customers</th><th>Chinese-owned fabs</th><th>Foreign-owned fabs in China</th><th>Other fabs</th></tr></thead><tbody>' +
+          (D.arfi_split || []).map(function (r) { return "<tr><td>" + r.y + "</td>" + cell(r.euv) + cell(r.cn) + cell(r.fo) + cell(r.oth) + "</tr>"; }).join("") + "</tbody></table>" +
           '<p class="src">Reported immersion units by customer group and model. Yearly totals are ASML\'s.</p>';
       })() +
       '<p><b>Working around the limit.</b> A fab with looser tools can still reach a tighter node by paying in capacity: holding wafers to one machine or a very small matched set, measuring more alignment marks at lower speed, or reworking lots that miss overlay. A 30% rework rate needs about 30% more exposures. The tracker does not add this penalty, so immersion need at China\'s most advanced fabs could be higher than shown.</p>' +
