@@ -221,6 +221,9 @@ def donated_rows():
     return out
 
 
+PHASE_NOTES = {r["phase_id"]: r["label"] for r in read_csv(os.path.join(ROOT, "data", "site", "phase_labels.csv"))}   # clearer names on the site
+
+
 def row_out(p, reg, cr, shown=engine_yaml("first_tool_shown", {})):
     g = reg.get(p["id"], {})
     loc = ", ".join(x for x in (g.get("city", ""), g.get("country", "")) if x and x != "TBA")
@@ -229,7 +232,7 @@ def row_out(p, reg, cr, shown=engine_yaml("first_tool_shown", {})):
         fab = unannounced_label(p)
     c = cr.get(p["id"], {})
     return {
-        "fab": fab, "loc": loc, "phase": p["phase"], "node": p["node"],
+        "fab": fab, "loc": loc, "phase": PHASE_NOTES.get(p["id"], p["phase"]), "node": p["node"],
         "status": g.get("status", ""), "ft": shown.get(p["id"], p["first_tool"]), "hvm": p["hvm"],
         "cr": c.get("cr_sqft") or c.get("cleanroom_sqft") or "",
         "buyer": "Tool buyer not disclosed" if g.get("_china") and any(p["v"]["arfi"])
