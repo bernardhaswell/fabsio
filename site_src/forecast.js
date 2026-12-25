@@ -207,10 +207,35 @@
     f.appendChild(g);
     return f;
   }
+  // HBM against ordinary DRAM, for the makers that build HBM
+  function hbmBlock(s, warm) {
+    var f = document.createDocumentFragment(), g = el("div", "charts"), H = s.hbm;
+    var all = function (k) { return Y.map(function (y, j) { return H.reduce(function (a, r) { return a + r[k][j]; }, 0); }); };
+    f.appendChild(el("h2", "", "HBM and ordinary DRAM"));
+    f.appendChild(el("div", "note", warm ? "CXMT’s HBM is our own estimate. Ordinary DRAM is the rest of its capacity." : "HBM takes the wafers AI accelerators need, up to each maker’s capacity. Ordinary DRAM is the rest."));
+    g.appendChild(stackChart("HBM and ordinary DRAM", "kwpm", [{ name: "HBM", v: all("hbm"), c: "#dd8123" }, { name: "Ordinary DRAM", v: all("rest"), c: "#8b7cf6" }], "kwpm", "cap", 0, true));
+    if (H.length > 1) ["hbm", "rest"].forEach(function (k) {
+      g.appendChild(stackChart(k === "hbm" ? "HBM by maker" : "Ordinary DRAM by maker", "kwpm", H.map(function (r) { return { name: r.name, v: r[k], c: CO[r.name] }; }), "kwpm", "cap", 0, true));
+    });
+    f.appendChild(g);
+    var d = el("details", "card"), wrap = el("div", "scroll"), tb = el("table", "one u"), th = el("thead"), h = el("tr"), body = el("tbody"); d.open = true;
+    d.appendChild(el("summary", "", '<span class="chev">›</span>HBM and ordinary DRAM by maker, kwpm'));
+    h.appendChild(el("th", "l stick c-one", "")); Y.forEach(function (y) { h.appendChild(el("th", "n", String(y))); }); th.appendChild(h); tb.appendChild(th);
+    function row(cls, label, v, t) { var tr = el("tr", cls); tr.appendChild(el("td", "l stick c-one", esc(label))); v.forEach(function (x) { tr.appendChild(el("td", "n" + (x ? "" : " z"), t ? t(x) : fmt(x, "cap"))); }); body.appendChild(tr); }
+    function rows(name, r) {
+      row("sub", name, r.cap); row("kid", "HBM", r.hbm); row("kid", "Ordinary", r.rest);
+      row("kid", "HBM share", r.hbm.map(function (x, j) { return r.cap[j] ? 100 * x / r.cap[j] : 0; }), function (x) { return Math.round(x) + "%"; });
+    }
+    H.forEach(function (r) { rows(r.name, r); });
+    if (H.length > 1) rows("All " + H.length + " makers", { cap: all("cap"), hbm: all("hbm"), rest: all("rest") });
+    tb.appendChild(body); wrap.appendChild(tb); d.appendChild(wrap); f.appendChild(d);
+    return f;
+  }
   function section(id) {
     var s = D.sections.filter(function (x) { return x.id === id; })[0], f = document.createDocumentFragment();
     f.appendChild(pageHero(s));
     f.appendChild(sectionCharts(s));
+    if (s.hbm) f.appendChild(hbmBlock(s, id.indexOf("cn") === 0));
     f.appendChild(el("h2", "", "Tables"));
     var note = id.indexOf("logic") >= 0
       ? "Each foundry by node family, newest first. Tap + on a node to see its fab phases."

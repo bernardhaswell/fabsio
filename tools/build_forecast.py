@@ -283,6 +283,22 @@ def dram_table(company, plist, reg, cr):
             "total": rnd(total)}, total
 
 
+def hbm_split(tables, china):
+    """Year-end HBM and ordinary DRAM wafers by maker. HBM comes from the accelerator tracker's demand, limited by
+    capacity; the rest of the maker's tracked capacity is ordinary DRAM. In China only CXMT makes HBM: SK Hynix Wuxi does not."""
+    path = os.path.join(ROOT, "data", "site", "hbm_wafers.csv")
+    hbm = {r["company"]: [fnum(r[str(y)]) for y in YEARS] for r in read_csv(path)} if os.path.exists(path) else {}
+    out = []
+    for t in tables:
+        h, cap = hbm.get(t["company"]), t["total"]["cap"]
+        if not h or china != (t["company"] == "CXMT"):
+            continue
+        if any(a > c + 0.5 for a, c in zip(h, cap)):
+            raise SystemExit(f"HBM wafers exceed tracked DRAM capacity at {t['company']}: rerun the HBM split")
+        out.append({"name": t["company"], "hbm": h, "cap": cap, "rest": [round(c - a, 1) for a, c in zip(h, cap)]})
+    return out or None
+
+
 def build(exports, reg_dir):
     reg = load_registry(reg_dir)
     cr = load_cleanroom(reg_dir)
@@ -321,7 +337,8 @@ def build(exports, reg_dir):
             add(seg_total, tot)
             comp_recap.append({"name": c, "v": rnd(tot)})
         totals[sid] = seg_total
-        sections.append({"id": sid, "title": title, "tables": tables, "recap": comp_recap, "total": rnd(seg_total)})
+        sections.append({"id": sid, "title": title, "tables": tables, "recap": comp_recap, "total": rnd(seg_total),
+                         "hbm": hbm_split(tables, china) if seg == "dram" else None})
 
     # Buckets not tied to a tracked phase (ex the Intel development row already shown).
     other = []
